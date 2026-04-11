@@ -1,10 +1,10 @@
 # WHISPER-DEV — 开发文档
 
-> 这是 WHISPER 的**开发规范**,对应 [`WHISPER.md`](./WHISPER.md) 这一份设计文档。
+> 这是 WHISPER 的**开发规范**,对应 [`WHISPER.md`](./WHISPER.md) 这一份设计文档,以及 [`WHISPER-DESIGN.md`](./WHISPER-DESIGN.md) 这一份视觉设计文档。
 >
-> **边界**:设计文档回答「测试是什么」——题目、文案、结果页结构、语言基调、类型体系。本文档回答「测试怎么被实现」——数据结构、编码算法、冻结常量、工程清单、监测信号。当设计文档和开发文档冲突时,**设计文档是意图,本文档是当前草稿**。设计先改,实现再跟上。
+> **边界**:设计文档(`WHISPER.md`)回答「测试是什么」——题目、文案、结果页结构、语言基调、类型体系。视觉设计文档(`WHISPER-DESIGN.md`)回答「测试长什么样、为什么拒绝别的样子」——调色板、字体、尺度、间距、动效、可访问性底线。本文档回答「测试怎么被实现」——数据结构、编码算法、冻结常量、工程清单、监测信号。三份文档冲突时,**设计文档是意图,视觉设计文档是视觉契约,本文档是实现当前的草稿**。意图先改,视觉契约再跟上,实现最后跟上。
 >
-> 本文档所有章节编号独立于 `WHISPER.md`。跨文档引用时,`WHISPER.md` 里的章节用 `设计文档 §X.Y` 的写法,本文档里的章节用 `开发文档 §X.Y`。
+> 本文档所有章节编号独立。跨文档引用时,`WHISPER.md` 里的章节用 `设计文档 §X.Y` 的写法,`WHISPER-DESIGN.md` 里的章节用 `DESIGN §X.Y` 的写法,本文档里的章节用 `开发文档 §X.Y`。
 
 ---
 
@@ -15,11 +15,11 @@
 | 层 | 选型 | 备注 |
 | -- | ---- | ---- |
 | UI 框架 | **React 19** | 函数组件 + Hooks,不用 class |
-| 构建 | **Vite 6** | 开发 dev server + 生产 build |
+| 构建 | **Vite 8** | 开发 dev server + 生产 build |
 | 路由 | **React Router v7 · Framework mode** | 用官方 Vite 插件(`@react-router/dev`),走 file-based routing(`app/routes/*.tsx`),开启 prerender |
 | 状态管理 | **Zustand** | 多 store 按领域拆分,见 §1.3。prior 存档走 `zustand/middleware` 的 `persist` |
 | 类型 | **TypeScript strict** | 无单独 lint / formatter,类型检查靠 `tsc --noEmit` 和 `vite build` |
-| 样式 | **CSS Modules + CSS 变量** | 主题(`data-theme="dark"` on `<html>`)+ 全局变量 + 模块化局部样式。不引 Tailwind / UnoCSS / Emotion,保持 WHISPER 的克制语法 |
+| 样式 | **vanilla-extract** | 零运行时 CSS-in-TS(<https://vanilla-extract.style/>)。所有样式写在 `*.css.ts` 里,build 时产出真正的 CSS 文件,运行时一行 JS 都不跑。**design token 单独一层**,见 §1.5。不引 Tailwind / UnoCSS / Emotion / styled-components |
 | 包管理器 | **pnpm** | 和 fwti 一致 |
 | 部署 | **Vercel** | `build/client` 为静态产物(RR7 默认输出目录),`vercel.json` 写 rewrite(见 §1.4) |
 
@@ -100,7 +100,7 @@ interface PriorState {
 ```
 app/
   root.tsx                 ← 根布局,类似 fwti 的 +Layout.tsx。<html>/<head>/<body>、
-                             主题 bootstrap 脚本(防闪烁)、全局样式、<Outlet />
+                             主题 bootstrap 脚本(防闪烁)、全局 reset + theme contract、<Outlet />
   routes.ts                ← 路由表,显式枚举三条路由 + result-shell 壳
   routes/
     _index.tsx             ← /                SSG 预渲染,首页
@@ -108,10 +108,11 @@ app/
     result.$hash.tsx       ← /result/:hash     客户端渲染,不 prerender
     result-shell.tsx       ← /result-shell     SSG 预渲染的静态壳,见 §1.4.2
   styles/
-    global.css             ← CSS 变量 + 全局样式
-  lib/                     ← 数据层 / 逻辑层,见 §1.6
+    tokens.css.ts          ← vanilla-extract design token 契约 + light/dark theme,见 §1.5
+    reset.css.ts           ← 极简 reset + 全局 body/html 样式(globalStyle)
+  lib/                     ← 数据层 / 逻辑层,见 §1.7
   stores/                  ← §1.3 的三个 store
-  components/              ← UI 组件
+  components/              ← UI 组件(每个组件自带 *.css.ts)
   assets/
     portraits/             ← 32 张 webp 头图,文件名严格等于类型代号
 ```
@@ -161,34 +162,286 @@ export default {
 
 #### 1.4.3 `<head>` 和防闪烁
 
-RR7 的 `app/root.tsx` 是全站的 `<html>` 包裹。主题防闪烁的脚本必须**同步内联**在 `<head>` 里,在任何 CSS 加载前就读 `localStorage('whisper-theme')` 并给 `<html>` 加 `data-theme` 属性——和 fwti 的 `+Head.tsx` 内联脚本思路完全一致。
+RR7 的 `app/root.tsx` 是全站的 `<html>` 包裹。WHISPER 的主题防闪烁做法是:把一段**同步内联脚本**注入 `<head>`,在任何 CSS 加载前就读 `localStorage('whisper-theme')` 决定挂哪个主题——和 fwti 的 `+Head.tsx` 内联脚本思路一致,但实现细节和样式系统耦合。
+
+因为样式走 **vanilla-extract**(见 §1.5),主题不是靠 `data-theme` 属性做 CSS 选择器切换的,而是靠给 `<html>` 加 `lightTheme` / `darkTheme` 两个 class name(它们是 vanilla-extract 的 `createTheme` 编译后产生的字面量)。所以内联脚本要做的事也不是 `setAttribute('data-theme', ...)`,而是 `classList.add(L)` 或 `classList.add(D)`。
+
+**完整的 bootstrap 脚本实现在 §1.5.4**,那里需要同时讨论 vanilla-extract 的 class 字面量怎么被塞进脚本、React 怎么在 hydrate 阶段不和脚本冲突。这里只记录产品层面的要求:
+
+1. 脚本**同步内联**在 `<head>` 里所有 CSS 之前。
+2. 脚本读 `localStorage.getItem('whisper-theme')` 反序列化 `zustand/middleware` 的 persist 格式(`{"state":{"theme":"..."},"version":0}`),取出 `state.theme`。
+3. `theme === 'auto'` 时 `matchMedia('(prefers-color-scheme: dark)').matches` 决定,否则按 `light` / `dark` 字面量走。
+4. 永远给 `<html>` 挂上正确的主题 class,**不依赖 React 首屏渲染**——这是不出现 FOUC 的前提。
+
+### 1.5 样式系统 —— vanilla-extract + design token
+
+> 本节只回答「vanilla-extract 的工程侧怎么布线」。**具体的 token 值、字体选型、尺度梯度、调色板、动效与可访问性底线,全部在 [`WHISPER-DESIGN.md`](./WHISPER-DESIGN.md) 里**。本节写到 `TODO ui` 的地方,就是等 DESIGN 文档里对应章节的值直接拷进来——结构(契约层)在本节定,值(主题层)在 DESIGN 文档定,两边不交叉。
+>
+> 对应关系:本节 §1.5.2 的 `vars` 契约 ↔ DESIGN §2–§6 的七大域(color / typography / space / layout / radius / motion);本节 §1.5.4 的主题切换机制 ↔ DESIGN §2.5 的「跟随系统,不给切换」决策;本节 §1.5.5(下面新增)的 lint 约束 ↔ DESIGN §10 的 enforcement。
+
+WHISPER 的样式走 [**vanilla-extract**](https://vanilla-extract.style/),不用 CSS Modules、不用 Tailwind、不用 Emotion、不用 styled-components。选这个方案的三条理由:
+
+1. **零运行时**。vanilla-extract 在 build 时把所有 `*.css.ts` 编译成真正的 CSS 文件,打到 `<link rel="stylesheet">` 里。运行时没有注入 `<style>` 标签、没有 className hash 生成、没有 FOUC。这对 WHISPER 的首屏观感很重要——SSG 预渲染的 HTML 里样式已经是"静的",不需要等 JS 挂载后再刷一次。
+2. **类型安全的 token**。design token 定义一次,所有组件里引用都是 TS 变量(`vars.color.ink` 而不是 `var(--color-ink)` 字符串),token 改名会直接报编译错误,避免"改了半天发现还有三处漏了"。
+3. **主题切换不靠 data attribute hack**。用 `createTheme` / `createThemeContract` 把 light/dark 做成两个互斥的 class,React 层只负责给 `<html>` 挂一个 className,不需要为每条 token 写 `@media` 或 `[data-theme]` 选择器。防闪烁脚本仍然是 §1.4.3 的内联脚本,但加的是 class 而不是 attribute,见下面的具体 API。
+
+#### 1.5.1 Vite 插件安装
+
+```
+pnpm add -D @vanilla-extract/vite-plugin @vanilla-extract/css
+```
+
+`vite.config.ts` 里注册:
+
+```ts
+import { defineConfig } from 'vite';
+import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
+import { reactRouter } from '@react-router/dev/vite';
+
+export default defineConfig({
+  plugins: [
+    reactRouter(),
+    vanillaExtractPlugin(),
+  ],
+});
+```
+
+**插件顺序不可颠倒**。`reactRouter()` 要在 `vanillaExtractPlugin()` 前面,否则 RR7 的 prerender 阶段处理不了 `*.css.ts` 的转换(RR7 的编译管线需要先看到 React 组件依赖图,再把 vanilla-extract 的 CSS 产物注进去)。
+
+#### 1.5.2 Design token 一层 —— `app/styles/tokens.css.ts`
+
+这份文件是 WHISPER 所有视觉设计的**契约层**。契约结构(哪些 token 存在、是什么形状)在本节定;每一档的具体值(颜色十六进制、字号像素、行高倍数、间距像素)由 [`WHISPER-DESIGN.md`](./WHISPER-DESIGN.md) 给出,实现时按 DESIGN 文档的表格直接拷进下面的 `lightTheme` / `darkTheme` 填充。
+
+契约层的写法用 `createThemeContract` 和 `createTheme`——前者定义结构,后者定义具体的 day / night 主题把结构填满。DESIGN §2.5 已经定了 night face 只通过 `prefers-color-scheme` 跟随系统,**不提供切换入口**;这让本节下面原本准备的 `useThemeStore` + bootstrap 脚本都可以省掉,vanilla-extract 的两个 theme class 只需要一个被挂到 `<html>` 上,另一个通过 `@media (prefers-color-scheme: dark)` 由 CSS 直接覆盖(具体写法见 §1.5.4 的简化版)。
+
+```ts
+// app/styles/tokens.css.ts
+import { createThemeContract, createTheme } from '@vanilla-extract/css';
+
+// ═══ 契约层:结构定义。一旦写定,不轻易改动 ═══
+// 后续 UI 设计阶段往这张骨架里填具体值。
+export const vars = createThemeContract({
+  color: {
+    // 纸底 / 墨线 / 主文字 / 次文字 / 细线分割 / 选中高亮 / 禁用文字
+    paper:       null,
+    ink:         null,
+    inkSoft:     null,
+    inkFaint:    null,
+    line:        null,
+    highlight:   null,
+    muted:       null,
+    // 四大维度的墨线不使用彩色(设计文档 §6.4.2 禁忌),留 null 不出现在契约里
+  },
+  font: {
+    // 正文 / 标题 / 类型代号(等宽感)
+    body:    null,
+    display: null,
+    mono:    null,
+  },
+  size: {
+    // 文字尺度,从小到大:注脚 / 正文 / 主独白 / 类型名 / 头版
+    xs:  null,
+    sm:  null,
+    md:  null,
+    lg:  null,
+    xl:  null,
+    xxl: null,
+  },
+  space: {
+    // 间距尺度,从紧到松
+    xs: null,
+    sm: null,
+    md: null,
+    lg: null,
+    xl: null,
+  },
+  radius: {
+    // WHISPER 的语法倾向直角,radius 大概只有 1–2 档
+    none: null,
+    sm:   null,
+  },
+  line: {
+    // §6.4 四条墨线专用:线高、实线粗细、虚线粗细
+    height:    null,
+    weightHi:  null,
+    weightLo:  null,
+  },
+});
+
+// ═══ 两个具体主题 ═══
+// 具体色值留空占位(TODO 进 UI 设计阶段填)。编译通过即可,
+// 实际跑起来会是一套全 transparent / 空字符串的"灰样",用来验通管线。
+
+export const lightTheme = createTheme(vars, {
+  color: {
+    paper:     '#FAFAF7',  // TODO ui
+    ink:       '#1A1A1A',  // TODO ui
+    inkSoft:   '#555',     // TODO ui
+    inkFaint:  '#999',     // TODO ui
+    line:      '#E5E5E0',  // TODO ui
+    highlight: '#000',     // TODO ui
+    muted:     '#BBB',     // TODO ui
+  },
+  font: {
+    body:    '"Source Han Serif", "Noto Serif SC", serif', // TODO ui
+    display: '"Source Han Serif", "Noto Serif SC", serif', // TODO ui
+    mono:    'ui-monospace, SFMono-Regular, monospace',    // TODO ui
+  },
+  size:  { xs: '12px', sm: '14px', md: '16px', lg: '20px', xl: '28px', xxl: '40px' }, // TODO ui
+  space: { xs: '4px',  sm: '8px',  md: '16px', lg: '24px', xl: '40px' },              // TODO ui
+  radius: { none: '0px', sm: '2px' },                                                 // TODO ui
+  line:  { height: '1px', weightHi: '2px', weightLo: '1px' },                         // TODO ui
+});
+
+export const darkTheme = createTheme(vars, {
+  color: {
+    paper:     '#121212',  // TODO ui
+    ink:       '#E8E8E0',  // TODO ui
+    inkSoft:   '#AAA',     // TODO ui
+    inkFaint:  '#666',     // TODO ui
+    line:      '#2A2A28',  // TODO ui
+    highlight: '#FFF',     // TODO ui
+    muted:     '#444',     // TODO ui
+  },
+  // font/size/space/radius/line 与 light 共享,不必重复定义
+  // 实际写法是给 createTheme 第二个参数传 object, dark 里只覆盖 color 域
+  // —— 下面这行是占位,真实实现里再拆细
+  font:   { body: '', display: '', mono: '' },
+  size:   { xs: '', sm: '', md: '', lg: '', xl: '', xxl: '' },
+  space:  { xs: '', sm: '', md: '', lg: '', xl: '' },
+  radius: { none: '', sm: '' },
+  line:   { height: '', weightHi: '', weightLo: '' },
+});
+```
+
+> ⚠️ 上面所有带 `TODO ui` 的值都是**实现占位**,不要直接以代码里的数值为准——它们只够让 vanilla-extract 管线先跑通。**真正的值读 [`WHISPER-DESIGN.md`](./WHISPER-DESIGN.md)**:
+>
+> 1. `color.paper` / `color.ink` / `color.inkSoft` / `color.inkFaint` / `color.line` / `color.highlight` / `color.muted` 对应 DESIGN §2.2 的七个墨/纸 token(`--paper`, `--ink-100`, `--ink-80`, `--ink-60`, `--ink-20`, `--ink-100`, `--ink-40`)。`night` 版见 DESIGN §2.3。
+> 2. `font.body` / `font.display` 对应 DESIGN §3.1 的 `--font-prose` / `--font-mark`;`font.mono` **不使用**,WHISPER 不存在等宽场景,这一档实际上可以从契约里删掉,保留是为了兼容 vanilla-extract 的 `createThemeContract` 初版写法(见下面 §1.5.5 的 lint 一节,mono 会被拉黑名单)。
+> 3. `size.xs` ~ `size.xxl` 对应 DESIGN §3.2 的 `--text-xs` 到 `--text-3xl`。注意 DESIGN 只有六档(12/14/16/18/24/36),没有 `--text-xl`——本节契约里的 `lg / xl / xxl` 对应 DESIGN 的 `--text-lg / --text-2xl / --text-3xl`,中间没有"介于 18 和 24"的值。
+> 4. `space.xs` ~ `space.xl` 对应 DESIGN §4.1 的八档间距。DESIGN 实际给了 8 档(`--space-1/2/3/4/6/8/12/16`),本节契约只占位了 5 档——**实现时需要把契约扩到 8 档**,字段名建议直接用 DESIGN 的数字后缀(`space1, space2, space3, space4, space6, space8, space12, space16`),不要再用 `xs/sm/md/lg/xl` 这种模糊命名,避免两份文档词汇不统一。
+> 5. `radius.none / radius.sm` 对应 DESIGN §6.1 的 `--radius-none` 和 `--radius-nib`(2 px)。字段名 `sm` 改成 `nib` 更贴 DESIGN 的命名。
+> 6. `line.height / line.weightHi / line.weightLo` 是 §6.4 四条墨线的专用参数,DESIGN §11 的「Open questions · Ink-line geometry」还没定稿,暂时保留占位。
+> 7. **契约里需要补三个域**:`motion`(DESIGN §7,`fadeDuration: '400ms'`, `fadeEasing: 'ease-out'`)、`measure`(DESIGN §5.1,`prose: '36em'`, `tight: '28em'`, `pageMax: '680px'`)、`lineHeight`(DESIGN §3.3,`tight: 1.35`, `normal: 1.7`, `prose: 1.85`)。这三个域目前不在 `createThemeContract` 里,实现时需要扩,扩的同时 day 和 night 共享同一份值(不随 face 变)。
+>
+> 夜面 token 不要机械重复 day 的全部字段——`createTheme` 的第二参数允许只覆盖需要变的域,所以 `nightTheme` 里只写 `color`,其它域由运行时从 `dayTheme` 继承。真实写法是 TS 的 spread,本节上面的代码块是**简化占位**,不代表产出形状。
+>
+> 在 DESIGN 文档定稿之前,契约层结构可以破坏性变动;DESIGN 定稿之后,契约结构只能**增加**新字段,**不能重命名或删除**——重命名会让所有 `*.css.ts` 的 import 断掉,删除会让曾经依赖这个 token 的组件报类型错。这不是冻结条款(§3.5 的冻结条款只约束编码格式和题库顺序,和样式 token 无关),只是一条"DESIGN 是契约上游,契约是组件上游"的常识。
+
+#### 1.5.3 组件样式的写法
+
+每个组件自带一份同名的 `*.css.ts`,在组件文件里直接 `import` 拿 class:
+
+```ts
+// app/components/QuestionCard.css.ts
+import { style } from '@vanilla-extract/css';
+import { vars } from '~/styles/tokens.css';
+
+export const card = style({
+  padding: vars.space.lg,
+  color: vars.color.ink,
+  fontFamily: vars.font.body,
+  fontSize: vars.size.md,
+  lineHeight: 1.8,
+});
+
+export const prompt = style({
+  fontSize: vars.size.lg,
+  marginBottom: vars.space.md,
+});
+
+export const optionList = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space.sm,
+});
+```
+
+```tsx
+// app/components/QuestionCard.tsx
+import * as styles from './QuestionCard.css';
+
+export function QuestionCard(/* ... */) {
+  return (
+    <div className={styles.card}>
+      <p className={styles.prompt}>{/* prompt */}</p>
+      <ul className={styles.optionList}>{/* options */}</ul>
+    </div>
+  );
+}
+```
+
+`import * as styles` 的写法配合 vanilla-extract 的 `style` 导出,让组件里所有 className 都通过 `styles.xxx` 访问——加一条样式先写 `*.css.ts` 再用,**没有散落在 tsx 文件里的 inline style 字符串**。唯一允许的例外是头图的 `backgroundImage` 这种需要运行时 URL 的情况。
+
+#### 1.5.4 Day / night 切换 —— 纯 CSS,跟随系统
+
+> DESIGN §2.5 决定:WHISPER 的 night face **跟随系统 `prefers-color-scheme`,不提供任何切换入口**。这让本节变得比原来简单得多——没有 `useThemeStore`,没有 `localStorage`,没有 bootstrap 脚本,没有 hydration mismatch 需要处理。
+
+`createTheme` 返回一个 class name。`dayTheme` 作为默认类被静态地挂到 `<html>` 上;`nightTheme` 的 class 不被挂,而是通过一条 `globalStyle` 让 `@media (prefers-color-scheme: dark)` 把 `nightTheme` 的变量**穿透覆盖**到 `<html>`——这利用 vanilla-extract 允许 `createTheme(vars, ...)` 的两个 theme class 直接把变量定义到任意选择器上的机制。
+
+```ts
+// app/styles/tokens.css.ts (节选 —— §1.5.2 之后追加)
+import { createTheme, globalStyle } from '@vanilla-extract/css';
+
+// day / night 两套 class,各自是一份完整的 var 赋值
+export const dayTheme   = createTheme(vars, { /* DESIGN §2.2 的七个值 */ });
+export const nightTheme = createTheme(vars, { /* DESIGN §2.3 的七个值 */ });
+
+// 关键一步:让 nightTheme 在系统暗色偏好下自动"覆盖" dayTheme
+// 等价于:`@media (prefers-color-scheme: dark) { .dayTheme { ...nightTheme vars... } }`
+// 但用 globalStyle 包一层,避免 className 字面量散落在 TS 里
+globalStyle(`.${dayTheme}`, {
+  '@media': {
+    '(prefers-color-scheme: dark)': {
+      // vanilla-extract 允许在 @media 里重新赋值 vars.* ——
+      // 写的时候从 DESIGN §2.3 的 night face 表格把七个值拷进来
+      vars: {
+        [vars.color.paper]:      '#14120E',
+        [vars.color.ink]:        '#E8E2D4',
+        // ...其余 5 个
+      },
+    },
+  },
+});
+```
 
 ```tsx
 // app/root.tsx (节选)
-<head>
-  <meta charSet="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>晚风集 · WHISPER</title>
-  <Meta />
-  <Links />
-  <script
-    dangerouslySetInnerHTML={{
-      __html: `(function(){try{
-        var raw = localStorage.getItem('whisper-theme');
-        var t = raw ? JSON.parse(raw).state.theme : 'auto';
-        var resolved = t === 'auto'
-          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-          : t;
-        document.documentElement.setAttribute('data-theme', resolved);
-      }catch(_){ document.documentElement.setAttribute('data-theme','light'); }}())`,
-    }}
-  />
-</head>
+import { dayTheme } from '~/styles/tokens.css';
+
+export default function Root() {
+  return (
+    <html lang="zh-CN" className={dayTheme}>
+      {/* ... */}
+    </html>
+  );
+}
 ```
 
-注意读法:`useThemeStore` 走的是 `zustand/middleware` 的 `persist`,默认序列化后 localStorage 里存的是 `{"state":{"theme":"dark"},"version":0}` 这种结构,所以 bootstrap 脚本要 `JSON.parse` 再取 `.state.theme`。这段脚本在 hydrate 之前就跑,用户**永远不会看到白底闪一下再切黑底**。zustand 的 `useThemeStore` 在 hydrate 之后接管,只负责响应用户在 UI 里的主题切换。
+这段代码的几个关键点——
 
-### 1.5 资源打包
+- `<html>` 永远挂 `dayTheme` 这一个 class,**SSG 时渲染的 HTML 里写死 `className={dayTheme}`**,不需要感知用户偏好。浏览器的 `@media (prefers-color-scheme: dark)` 在首次样式计算时就生效,首帧颜色正确,没有 FOUC。
+- **不存在 hydration mismatch**。prerender 和 hydrate 两端算出来的 `<html>` class 都是 `dayTheme`。React 和 SSG 一致,浏览器 media query 负责颜色穿透。
+- **不需要 §1.4.3 的 theme bootstrap 内联脚本**。§1.4.3 原本为"防 theme class FOUC"而存在的那段脚本现在可以删掉——但 §1.4.3 里的其他 bootstrap 内容(如果未来有的话,比如 prior 存档预读)仍然保留这段脚本的壳。具体见 §1.4.3 自身的修订。
+- **`useThemeStore` 不存在**。§1.3 的 store 列表里不需要再加一个 theme store。用户通过操作系统级别的 dark mode 切换控制 WHISPER 的 face,产品侧没有任何 UI 或 API 承认这件事在发生——这正是 DESIGN §2.5 的意图:WHISPER 不拥有"设置"这个概念。
+
+如果未来 DESIGN 文档的决策发生变化(例如用户反馈确实需要手动切换),回退路径是重新引入一个 `useThemeStore` + `dayTheme` / `nightTheme` 的显式 class 切换,加一个 bootstrap 脚本读 localStorage——这是原本就可以实现的形态,只不过现阶段刻意不实现。把这条回退路径写在这里是为了让后人知道"跟随系统"不是技术限制,是产品决策。
+
+#### 1.5.5 Token 一致性的 lint 约束
+
+DESIGN §10 列了一份 enforcement 清单,本节给出它在 vanilla-extract 工程里的具体落地方式。
+
+WHISPER 不引 Stylelint——vanilla-extract 的 `*.css.ts` 不是传统 CSS 文件,Stylelint 对它的支持是通过 `stylelint-config-vanilla-extract` 这类第三方包实现的,和我们 §1.1 "无单独 lint / formatter" 的原则不一致。替代方案是**让 TS 编译本身就拦住违规**:
+
+1. **所有 `*.css.ts` 里的 `color / backgroundColor / borderColor / outlineColor / fill / stroke / fontFamily` 属性,只允许从 `vars.*` 读取**。这一步无法被 TS 强制(vanilla-extract 的 style 函数接受任意 string),但可以被一个 `scripts/lint-tokens.ts` 脚本在 `pnpm build` 前跑一次 —— 读取 `app/**/*.css.ts`,用 TS 的 AST 遍历 style 调用,检查这 8 个属性的值是否都是 `vars.color.*` 形式的 PropertyAccessExpression,不是就报错。大约 80 行代码,写一次不用再维护。
+2. **`box-shadow` 在全项目里字面量禁用**。lint 脚本同时扫 `boxShadow: '...'`,只允许 `boxShadow: 'none'` 或空字符串。对应 DESIGN §6.2。
+3. **`borderRadius` 只允许 `vars.radius.none` 或 `vars.radius.nib`**。对应 DESIGN §6.1。
+4. **`transition` / `transitionProperty` 必须是 `opacity` 或被全局规则覆盖**。对应 DESIGN §7.1。实际实现是在 `app/styles/globals.css.ts` 里用一条 `globalStyle('*', { transitionProperty: 'opacity', ... })` 把规则打到通配选择器上——任何组件里写的 `transition: background 200ms` 会被这条全局规则的 `transitionProperty: opacity` 覆盖,背景色就不会过渡。这个"软约束"比 lint 更可靠,因为它不依赖开发者记得跑脚本。
+5. **`font.mono` 从 `vars` 契约里删除**。DESIGN §3.1 只允许两个字体家族,保留 `mono` 会被误用。真实实现时从 §1.5.2 的 `createThemeContract({ font: { body, display } })` 只写两项。
+
+这几条加起来可以让 DESIGN 文档里的大部分禁令在 PR 阶段就被拦住,不依赖 code review。
+
+### 1.6 资源打包
 
 头图资源(设计文档 §6.1 的竖版插画/照片,共 32 张)用 Vite 的 `import.meta.glob` 一次性收齐:
 
@@ -208,7 +461,7 @@ export function getPortrait(code: TypeCode): string | undefined {
 
 这样只要资源文件名严格匹配类型代号(显面 4 字母坐标 / 隐面独立代号),Vite 会在 build 时把用到的 webp 打进 bundle,未命名的会被 tree-shake 掉。missing asset 静默渲染占位块而不是报错——和 fwti 一致。
 
-### 1.6 数据层和逻辑层
+### 1.7 数据层和逻辑层
 
 **只实现语义层**,工程底座全部靠 React + RR7 + Vite 的默认能力:
 
@@ -227,7 +480,7 @@ app/lib/logic/
   transitions.ts     ← 连线文案词典(开发文档 §四)
 ```
 
-**本地存档 `archive.ts` 被 `usePriorStore` 的 persist 中间件自然覆盖,所以不另外建文件**——store 本身就是存档 API。开发文档 §四 的 `savePrior` / `loadPrior` 是 store 上的方法,不是独立的 library 函数。
+**本地存档 `archive.ts` 被 `usePriorStore` 的 persist 中间件自然覆盖,所以不另外建文件**——store 本身就是存档 API。写入靠 `usePriorStore.getState().savePrior(ciphertext)`,读取靠组件里的 `usePriorStore((s) => s.prior)` selector,清空靠 `clearPrior()`,**不存在独立的 `loadPrior()` 函数**——读 store 就是读 prior。
 
 工程底座是共享的,产品语义是独立的——这条边界要守住。
 
@@ -235,10 +488,10 @@ app/lib/logic/
 
 ## 二、数据结构
 
-未来写代码时的类型定义。不强制,但如果偏离了请在这里更新。
+未来写代码时的类型定义。不强制,但如果偏离了请在这里更新。类型按"静态(题库)→ 运行时(答题过程)→ 派生(结果)→ 持久化(存档)"四层组织。
 
 ```ts
-// —— 维度与选项 ——
+// ═══════ 第一层 · 题库静态类型 ═══════
 
 // 维度字符
 type Dimension = 'L' | 'S' | 'N' | 'F' | 'M' | 'Q' | 'W' | 'C';
@@ -246,7 +499,7 @@ type Dimension = 'L' | 'S' | 'N' | 'F' | 'M' | 'Q' | 'W' | 'C';
 // 选项种类 —— 和设计文档 §3 的三种被动机制一一对应
 // 'score' = 常规打分选项
 // 'skip'  = 「这个问题我暂时答不出来」(藏)
-// 'see'   = 「什么也没做,只是看到了」(放)
+// 'see'   = 「什么也没做,只是看到了」(放) —— 仍然真实打分
 // 'drift' = 「都可以,我也不知道」(晃)
 type OptionKind = 'score' | 'skip' | 'see' | 'drift';
 
@@ -256,14 +509,12 @@ type Routing = 'sunday' | 'latenight' | 'morning' | 'afterdinner';
 interface Option {
   label: string;
   kind: OptionKind;
-  // 只在 kind === 'score' 或 'see' 时有
-  // (注意: 'see' 选项也会真实打分,符合设计文档 §3.2)
+  // 只在 kind === 'score' 或 'see' 时有(设计文档 §3.2 "放"也要打分)
   scores?: Partial<Record<Dimension, number>>;
   hiddenBias?: boolean; // 文档用途,不影响运行时行为
 }
 
 // —— 主线题 ——
-
 interface Question {
   id: number;
   kind: QuestionKind;
@@ -273,27 +524,53 @@ interface Question {
     prompt?: string;
     options?: Option[];
   }>>;
-  // 挂在这道主线题下的分支 id 列表(只出现在主线题上;分支题本身不能再挂分支)
-  branchIds?: string[];
+  branchIds?: string[]; // 挂在这道主线题下的分支 id 列表;分支题本身不能再挂分支
 }
 
 // —— 分支题 ——
-
 // 见设计文档 §7.5
 interface Branch {
-  id: string;               // 分支 id,在分支池里唯一;编码时按字典序排映射到分支槽
-  parentId: number;         // 主线题的 id
-  trigger: number[];        // 触发的选项下标(0 起);只有 kind === 'score' 的选项可以出现在这里
+  id: string;               // 分支池内唯一;编码时按字典序排映射到分支槽
+  parentId: number;         // 主线题 id
+  trigger: number[];        // 触发的选项下标(0 起);只有 kind === 'score' 可出现
   kind: QuestionKind;
   prompt: string;
-  options: Option[];        // 分支题的选项规则与主线一致,但分支不挂分支
+  options: Option[];        // 分支不挂分支
   variants?: Partial<Record<Routing, {
     prompt?: string;
     options?: Option[];
   }>>;
 }
 
-// —— 类型代号 ——
+// ═══════ 第二层 · 答题运行时类型 ═══════
+
+// 单个回答的最小原子。用判别联合,保证"非典型答法没有 optionIndex"这件事在类型层面成立
+type AnswerCell =
+  | { kind: 'score'; optionIndex: number }  // 0..9
+  | { kind: 'see';   optionIndex: number }  // 0..9 —— 'see' 也是真实打分(设计文档 §3.2)
+  | { kind: 'skip'  }                        // 藏
+  | { kind: 'drift' };                       // 晃
+
+// useQuizStore 持有的答题中间态;进入 /result 时 consume 一次然后 reset
+// 不持久化(见 §1.3 持久化边界)
+interface QuizRuntime {
+  routing: Routing | null;
+  trunkAnswers: Record<number, AnswerCell>;     // key = Question.id
+  branchAnswers: Record<string, AnswerCell>;    // key = Branch.id
+  triggeredBranchIds: string[];                  // 按触发顺序,稳定
+  cursor: number;                                // 主线 + 已触发分支的线性下标
+}
+
+// 把 QuizRuntime 扁平化成编码器入口格式
+// 编码器不关心题目对象,只关心"第 i 道主线是什么答案"和"第 j 个分支槽是什么答案"
+interface RawAnswers {
+  version: 1;                                    // 当前常量 1
+  routing: Routing;
+  trunk: Record<number, AnswerCell>;             // 必须覆盖全部 20 道主线
+  branches: Record<string, AnswerCell>;          // 仅包含已触发的分支;未触发的槽在编码时填 '-'
+}
+
+// ═══════ 第三层 · 类型代号和结果 ═══════
 
 // 显面 16 种: 直接用 4 字母坐标
 type VisibleCode =
@@ -312,7 +589,7 @@ type HiddenCode =
 type TypeCode = VisibleCode | HiddenCode;
 
 // 隐面代号 → 显面坐标 (数据层内部映射,不对用户暴露)
-// 用于设计文档 §6.5 的重测偏移文案和后台统计
+// 用于设计文档 §6.5 的重测偏移文案
 const HIDDEN_ORIGIN: Record<HiddenCode, VisibleCode> = {
   LAMP: 'LNMW', LOAN: 'LNMC', SEAL: 'LNQW', FOLD: 'LNQC',
   KITE: 'LFMW', DRAF: 'LFMC', HUSK: 'LFQW', FRAM: 'LFQC',
@@ -320,45 +597,59 @@ const HIDDEN_ORIGIN: Record<HiddenCode, VisibleCode> = {
   MOTH: 'SFMW', CRAT: 'SFMC', RUST: 'SFQW', FOUR: 'SFQC',
 };
 
-// —— 结果 ——
-
 interface Result {
-  code: TypeCode;          // 显面 → VisibleCode, 隐面 → HiddenCode
-  isHidden: boolean;       // true = 用户进入了隐面空间
-  visibleOrigin: VisibleCode; // 始终是显面坐标(隐面时 = HIDDEN_ORIGIN[code]); 用于重测偏移计算
+  code: TypeCode;              // 显面 → VisibleCode, 隐面 → HiddenCode
+  isHidden: boolean;           // true = 用户进入了隐面空间
+  visibleOrigin: VisibleCode;  // 始终是显面坐标(隐面时 = HIDDEN_ORIGIN[code])
   dimensions: {
-    lightShadow: number;   // >0 = L, <0 = S, =0 默认 S
-    nearFar: number;       // >0 = N, <0 = F, =0 默认 F
-    motionQuiet: number;   // >0 = M, <0 = Q, =0 默认 Q
-    warmCool: number;      // >0 = W, <0 = C, =0 默认 C
+    lightShadow: number;       // >0 = L, <0 = S, =0 默认 S
+    nearFar:     number;       // >0 = N, <0 = F, =0 默认 F
+    motionQuiet: number;       // >0 = M, <0 = Q, =0 默认 Q
+    warmCool:    number;       // >0 = W, <0 = C, =0 默认 C
   };
-  skipCount: number;       // 进入隐面的判据 (>= 3 即进入); 只数主线 + 分支里的 'x'
-  driftCount: number;      // 触发漂浮注脚的判据 (>= 5 即追加); 主线 + 分支的 'd' 之和
-  branchesTriggered: string[]; // 本次作答实际触发的分支 id(按主线顺序)
+  skipCount: number;           // 进入隐面的判据 (>= 3 即进入);只数主线 + 分支里的 'x'
+  driftCount: number;          // 触发漂浮注脚的判据 (>= 5 即追加)
+  branchesTriggered: string[]; // 本次实际触发的分支 id(按主线顺序)
   routing: Routing;
-  ciphertext: string;      // 本次结果的 44 字符 ciphertext,原样带上,便于写入 prior 存档
+  ciphertext: string;          // 54 字符 ciphertext,写入 prior 存档时直接带上
 }
 
-// —— 本地存档(设计文档 §6.5.1)——
+// ═══════ 第四层 · 持久化类型 ═══════
 
-// localStorage 里存的整条记录
+// usePriorStore 的 state,通过 zustand persist 中间件写到 localStorage
 interface PriorRecord {
-  ciphertext: string;  // 上一次结果的 44 字符
+  ciphertext: string;  // 上一次结果的 54 字符
   savedAt: string;     // ISO 8601 时间戳
 }
 
-// 从 localStorage 读出并解码成上一次的 Result
-// 读取失败 / 解码失败 / 没有存档都返回 null,上层据此决定是否渲染连线文案
-function loadPrior(): Result | null;
+interface PriorState {
+  prior: PriorRecord | null;
+  savePrior(ciphertext: string): void;   // 覆盖写入,顺带更新 savedAt
+  clearPrior(): void;                    // 清空历史入口调用
+}
 
-// 把当前结果写入 localStorage,覆盖上一条
-function savePrior(current: Result): void;
+// useThemeStore 的 state,通过 zustand persist 中间件写到 localStorage
+// 键名 'whisper-theme',序列化结构 {"state":{"theme":"..."},"version":0}
+interface ThemeState {
+  theme: 'light' | 'dark' | 'auto';
+  setTheme(t: 'light' | 'dark' | 'auto'): void;
+}
 
-// 生成"从上一次到这一次"的连线文案
-// (prior.code, prior.isHidden) → (current.code, current.isHidden) 查表
-// 查不到就走家族级兜底模板
+// ═══════ 辅助函数签名 ═══════
+
+// 连线文案生成,查 EXACT 字典 → 家族兜底 → 空串(调用方据此决定是否渲染)
 function buildTransitionLine(prior: Result, current: Result): string;
+
+// 从 PriorRecord 还原成 Result(内部就是一次 decode + derive)
+// prior 本身不存 Result,只存 54 字符 —— 避免两套派生路径
+function resolvePrior(record: PriorRecord | null): Result | null;
 ```
+
+### 2.1 类型边界的三条约束
+
+1. **`AnswerCell` 是判别联合,不是 optional 字段**。旧版本里曾考虑 `{ optionIndex: number | null; kind: OptionKind }`,后来否了——那种写法会让 `scoring.ts` 到处写 `if (cell.kind === 'score' && cell.optionIndex != null)`,而判别联合让 TypeScript 直接在 `switch (cell.kind)` 里窄化类型。
+2. **`RawAnswers` 是编码器的唯一入口**,`encode(rawAnswers: RawAnswers): string`。任何把 `QuizRuntime` 传给 `encode` 的写法都是错的——`QuizRuntime` 里 `routing` 可能是 `null`(前置题还没答),那种状态根本不该被编码。
+3. **`Result` 里不存 `QuizRuntime`**。`Result` 是 decode 的产物,和答题过程里走过的 UI 交互已经解耦。加一个"本次按时间顺序答了哪些题"的字段是诱人的,但那会让 `Result` 变成一个日志对象,结果页只要从维度分数 + 类型代号就能渲染,不需要知道用户点击顺序。
 
 ---
 
@@ -368,7 +659,7 @@ function buildTransitionLine(prior: Result, current: Result): string;
 
 ### 3.1 明文格式
 
-编码器先在内部构造一份**明文序列**(plaintext),长度**固定 42 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 20 分支槽位:
+编码器先在内部构造一份**明文序列**(plaintext),长度**固定 52 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 30 分支槽位:
 
 ```
 plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b30>
@@ -379,7 +670,7 @@ plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b30>
 
 这样任何一次作答都产生同样长度的 52 字符明文,不因触发多少分支而变化。分支池大小固定为 30 道(见设计文档 §7.5.4),这是一个硬上限:如果以后题库扩到 31 道以上分支,就必须做一次明文格式升级,这是目前设计中唯一允许动编码格式的理由。
 
-明文长度固定为 **52 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 30 分支槽位。密文长度 **54 字符**（+ 2 校验位）。
+密文长度为 **54 字符**(52 明文 + 2 校验位),见 §3.2。
 
 - `version`:1 位字符,当前 `1`。
 - `routing`:1 位字符,前置题选项,`0` = sunday / `1` = latenight / `2` = morning / `3` = afterdinner。
@@ -490,7 +781,7 @@ ciphertext 是 54 字符长,完全由上面 14 种映射后字符组成。URL �
 4. **分支池大小固定为 30 道**。要新增分支就必须先退休一个,保持总数 30。
 5. **单题的打分选项(`0-9`)顺序和分数不可调整**,`q7 = 3` 的语义永远不变。
 6. **单题的 `x` / `s` / `d` 选项的存在性不可变更**,因为 `x` 在 q7 里是否合法决定了校验结果。
-7. `PERM_V1`、`CHARMAP_V1`、checksum 算法、明文 42 / 密文 44 长度**全部冻结**。
+7. `PERM_V1`、`CHARMAP_V1`、checksum 算法、明文 52 / 密文 54 长度**全部冻结**。
 8. 如果以后真的需要动上面任何一条,那就是一次**格式迁移**,不是"版本升级"——迁移意味着老链接全部作废,换上一份新的 `/retired` 说明页,不要假装能兼容。
 
 ### 3.6 非典型答法在编码中的可见性
@@ -502,7 +793,7 @@ ciphertext 是 54 字符长,完全由上面 14 种映射后字符组成。URL �
 ### 3.7 推荐的文件组织
 
 ```ts
-// src/logic/codec.ts ——— 编码常量和函数
+// app/lib/logic/codec.ts ——— 编码常量和函数
 
 export const TRUNK_COUNT = 20;
 export const BRANCH_SLOT_COUNT = 30;
@@ -515,7 +806,7 @@ export const UNCHARMAP_V1: Readonly<Record<string, string>> = {/* 反向 14→14
 
 export function fnv1a32(s: string): number { /* 标准 FNV-1a */ }
 
-// 给定一次作答,生成明文(42 字符)。主线答案按题号顺序填 q1..q20,
+// 给定一次作答,生成明文(52 字符)。主线答案按题号顺序填 q1..q20,
 // 分支答案按分支池 id 的字典序填 b1..b20,未触发的分支槽填 '-'。
 function buildPlaintext(answers: RawAnswers): string;
 
@@ -544,24 +835,92 @@ export function decode(cipher: string): Result | { retired: true };
 ### 4.1 存储位置
 
 - 键名:`whisper-prior-result`
-- 存储介质:`window.localStorage`
+- 存储介质:`window.localStorage`,通过 `zustand/middleware` 的 `persist` 自动同步
 - 不上传服务器,不写 cookie,不进 URL
 
-### 4.2 读写时机
+### 4.2 `usePriorStore` 的定义
+
+```ts
+// app/stores/usePriorStore.ts
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import type { PriorState } from '~/lib/types';
+
+export const usePriorStore = create<PriorState>()(
+  persist(
+    (set) => ({
+      prior: null,
+      savePrior: (ciphertext) =>
+        set({ prior: { ciphertext, savedAt: new Date().toISOString() } }),
+      clearPrior: () => set({ prior: null }),
+    }),
+    {
+      name: 'whisper-prior-result',
+      version: 1,
+      // 只写 prior 字段,不写方法
+      partialize: (state) => ({ prior: state.prior }),
+      // SSR 安全。RR7 prerender 阶段没有 window,persist 会 fallback 成 noop
+      storage: createJSONStorage(() =>
+        typeof window !== 'undefined' ? localStorage : (undefined as any)
+      ),
+      // 以后结构升级时在这里写 migrate,不要直接改 version 扔掉旧数据
+      migrate: (persisted: any, fromVersion: number) => {
+        if (fromVersion === 0) {
+          // v0 没有 savedAt 字段,补一个
+          return {
+            prior: persisted?.prior
+              ? { ...persisted.prior, savedAt: persisted.prior.savedAt ?? new Date().toISOString() }
+              : null,
+          };
+        }
+        return persisted;
+      },
+    },
+  ),
+);
+```
+
+这个 store 同时**是存储层**,也**是业务 API** —— 没有独立的 `archive.ts` 文件。调用方永远通过 `usePriorStore.getState().prior` 或 `usePriorStore((s) => s.prior)` 拿到 prior,通过 `usePriorStore.getState().savePrior(ciphertext)` 写入。避免两套 API 互相漂移。
+
+### 4.3 读写时机
 
 | 时机 | 动作 |
 | ---- | ---- |
-| 用户完整走完一次测试并**看到结果页** | `savePrior(current)` |
-| 中途退出 / 刷新 | 不写 |
-| 进入结果页时 | `loadPrior()` |
-| 用户点"清空历史" | `localStorage.removeItem('whisper-prior-result')` |
+| 用户完整走完一次测试并**看到结果页** | `usePriorStore.getState().savePrior(currentCiphertext)` |
+| 中途退出 / 刷新 | 不写(`useQuizStore` 不持久化,没有中间态被误写) |
+| 进入结果页时 | `usePriorStore((s) => s.prior)` 订阅读出,传给 `resolvePrior()` 解码 |
+| 用户点"清空历史" | `usePriorStore.getState().clearPrior()` |
 
-### 4.3 连线文案词典
+**写入时机的精确表述**:在 `result.$hash.tsx` 的组件里,用 `useEffect(() => { savePrior(current.ciphertext) }, [current.ciphertext])`,依赖数组是当前 ciphertext —— 这样 hydrate 后只写一次,哪怕用户刷新页面也不会重复写(ciphertext 没变,effect 不重跑)。
+
+**读 vs 写的顺序**必须守住:**先读 prior → 再写 prior → 渲染连线**。原因是如果先写(savePrior 会覆盖 localStorage),那 prior 就是 current 自己,连线永远是"你没变化",等于没有连线功能。正确的顺序是:
+
+```tsx
+// app/routes/result.$hash.tsx (节选)
+const { hash } = useParams();
+const decoded = useMemo(() => decode(hash!), [hash]);          // 当前结果
+const priorRecord = usePriorStore((s) => s.prior);             // 读 (在 save 之前)
+const savePrior = usePriorStore((s) => s.savePrior);
+
+const priorResolved = useMemo(() => resolvePrior(priorRecord), [priorRecord]);
+
+useEffect(() => {
+  if (decoded && 'ciphertext' in decoded) savePrior(decoded.ciphertext);  // 写 (在读之后)
+}, [decoded]);
+
+const transitionLine = priorResolved && decoded && 'ciphertext' in decoded
+  ? buildTransitionLine(priorResolved, decoded)
+  : '';
+```
+
+注意 `priorRecord` 的读取用 **selector**,所以 `savePrior` 触发之后 zustand 会 re-render,但 `priorResolved` 已经被 `useMemo` 锁在第一次计算的值上——**前提是 `priorRecord` 这个引用在 save 之后不能再被当作依赖**。如果你发现 `transitionLine` 总是空串,大概率是 useMemo 依赖列表把 priorRecord 放进去了,把它替换成"读一次就不再响应"的模式(例如 `useRef` 保存第一次的值)。
+
+### 4.4 连线文案词典
 
 连线文案**不是 LLM 写的**——是一张人写的词典。结构:
 
 ```ts
-// src/logic/transitions.ts
+// app/lib/logic/transitions.ts
 
 // 精确对 (prior.code → current.code),只覆盖常见的几十对
 const EXACT: Record<`${TypeCode}->${TypeCode}`, string> = {
@@ -569,19 +928,19 @@ const EXACT: Record<`${TypeCode}->${TypeCode}`, string> = {
   // ...
 };
 
-// 家族级兜底。家族定义见设计文档 §4.2 的四维正负侧
+// 家族定义见设计文档 §4.2 的四维正负侧
 // 例如 "影远家族" = S + F 组合
 type Family = 'light-near' | 'light-far' | 'shadow-near' | 'shadow-far';
 function familyOf(code: VisibleCode): Family;
 
 // 显/隐维度单独兜底
 const FALLBACK = {
-  'visible->visible-same-family': '你还在原来的那片天气里,但光变了一点。',
+  'visible->visible-same-family':  '你还在原来的那片天气里,但光变了一点。',
   'visible->visible-cross-family': '从一个时刻走到了另一个时刻。',
-  'visible->hidden':               '这一次,你把一部分自己收了起来。',
-  'hidden->visible':               '上次藏起来的那些,这一次愿意拿出来一些了。',
-  'hidden->hidden-same':           '还是那片没开灯的房间,但你换了个姿势。',
-  'hidden->hidden-different':      '从一个隐处走到了另一个隐处。',
+  'visible->hidden':                '这一次,你把一部分自己收了起来。',
+  'hidden->visible':                '上次藏起来的那些,这一次愿意拿出来一些了。',
+  'hidden->hidden-same':            '还是那片没开灯的房间,但你换了个姿势。',
+  'hidden->hidden-different':       '从一个隐处走到了另一个隐处。',
 };
 
 export function buildTransitionLine(prior: Result, current: Result): string {
@@ -594,15 +953,22 @@ export function buildTransitionLine(prior: Result, current: Result): string {
 
 32 × 32 = 1024 对太多,实际只写常见的几十对 + 几条家族级兜底模板覆盖剩下的组合。
 
-### 4.4 隐私语法
+### 4.5 隐私语法
 
 - prior 的 ciphertext **不进 URL**,分享链接只包含本次结果
 - 朋友打开你的分享链接**看不到你的时间线**——他看到的是一个没有上一次的新结果
-- 清空历史的入口放在设置页,不显眼但也不藏到找不到
+- `persist` 中间件只写本地 localStorage,不做任何网络同步
+- 清空历史入口放在结果页底部一个极克制的文字链,不显眼但也不藏到找不到
 
-### 4.5 跨设备 / 清浏览器的兜底
+### 4.6 跨设备 / 清浏览器的兜底
 
-存档丢了就丢了:不提示、不焦虑、不要求用户重新输入。连线文案在 `loadPrior()` 返回 `null` 时根本不渲染,结果页上就像没有这一行过。时间线断掉本身也是 WHISPER 会温柔接受的一件事。
+存档丢了就丢了:不提示、不焦虑、不要求用户重新输入。连线文案在 `usePriorStore.prior === null` 时根本不渲染,结果页上就像没有这一行过。时间线断掉本身也是 WHISPER 会温柔接受的一件事。
+
+### 4.7 首次 hydrate 的闪烁问题
+
+`zustand/middleware` 的 `persist` 在客户端 hydrate 时有一个细节:SSG 产出的 HTML 里 store 初始值是 `prior: null`,hydrate 完成的瞬间 persist 从 localStorage 读到真实值,触发一次 re-render——这个过程会让连线文案"先不出现,然后突然出现"。
+
+对 `/` 和 `/quiz` 无关紧要(它们不读 prior)。对 `/result/:hash` 来说,因为整条路由本身就是 rewrite 到 shell 再 navigate 的客户端渲染路径,prior 的读取和 decode 是同一次 render 里完成的,不会有"先空后满"的中间帧——但前提是 `usePriorStore` 在 shell navigate 之前就已经 hydrate。RR7 Framework mode 的 hydrate 顺序保证了这一点,不需要额外加 `useHasHydrated` hook。如果后续发现闪烁,再引入 `persist` 的 `onRehydrateStorage` 回调。
 
 ---
 
@@ -610,19 +976,34 @@ export function buildTransitionLine(prior: Result, current: Result): string {
 
 这是一份**一次性落地**的清单,不是分阶段路线图。WHISPER 的设计在设计文档里已经定稿,分支机制、编码格式、类型代号、三种非典型答法都是**同一次实现**的组成部分,没有"先上纯主线再上分支"这种中间态——中间态会让老链接和新链接不兼容,而我们已经在开发文档 §3.5 冻结了编码格式。
 
-### 5.1 必须完成才能上线的内容
+### 5.1 工程脚手架
 
-1. 把设计文档 §2 / §3 / §4 翻译成 `src/data/dimensions.ts` + `src/logic/scoring.ts`。
-2. 把 20 道主线题写进 `src/data/questions.ts`,体裁按设计文档 §7.3 比例分配,每道标齐 §7.2 的选项设计原则。
-3. 把 20 道分支题写进 `src/data/branches.ts`,按设计文档 §7.5.2 挂到对应的主线题上,遵守 §7.5.4 的分布约束。
+1. `pnpm create vite` 生成一个空白 React + TS 工程(注意 Vite 版本锁到 **8.x**),然后按 `@react-router/dev` 的 Framework mode 指南改造 —— 装 `react-router` / `@react-router/dev` / `@react-router/node`(前两者必装,`@react-router/node` 只在想用 loader 的时候需要,本项目暂时可不装),删掉 `src/`,把代码根改到 `app/`。
+2. 建立 §1.4 的 `app/` 目录骨架,包括 `root.tsx` / `routes.ts` / `routes/_index.tsx` / `routes/quiz.tsx` / `routes/result.$hash.tsx` / `routes/result-shell.tsx` 六个空壳(四个路由文件 + 根 + 清单)。
+3. 写 `react-router.config.ts`,`ssr: false` + `prerender: ['/', '/quiz', '/result-shell']`。
+4. 写 `vercel.json`,包含 `/result/:hash* → /result-shell` 的 rewrite。
+5. 安装 `zustand`,按 §1.3 建立三个 store 的空壳(`useQuizStore` / `useThemeStore` / `usePriorStore`)。`useThemeStore` 和 `usePriorStore` 套 `persist` 中间件,`useQuizStore` **不套**。
+6. 安装 `@vanilla-extract/vite-plugin` 和 `@vanilla-extract/css`(`pnpm add -D @vanilla-extract/vite-plugin @vanilla-extract/css`),在 `vite.config.ts` 里注册 `vanillaExtractPlugin()`——**必须排在 `reactRouter()` 之后**,见 §1.5.1 的顺序说明。
+7. 按 §1.5.2 落下 `app/styles/tokens.css.ts` 的 design token contract 骨架:用 `createThemeContract` 把 `color / font / size / space / radius / line` 六个分组结构定死,`lightTheme` 和 `darkTheme` 两个 `createTheme` 填充体都先写成 `TODO ui` 占位。这一步只定结构,不定值——UI 设计环节再回填颜色和字号。
+8. 按 §1.5.4 在 `app/root.tsx` 的 `<head>` 里写主题 bootstrap 内联脚本(class-based,不是 attribute-based),把 `lightTheme` / `darkTheme` 的生成类名 JSON 嵌进脚本,读 `localStorage` 的 `whisper-theme` 决定挂哪个类到 `<html>`。再接 `useThemeStore` 的 subscribe,在 theme 变化时切换 `<html>` 的 class。
+9. 建立 `app/styles/reset.css.ts`(或 `globalStyle`)做最小 reset,并在 `root.tsx` 里 import 一次,确保 vanilla-extract 的样式入口被 Vite 收集。
+
+### 5.2 必须完成才能上线的内容
+
+1. 把设计文档 §2 / §3 / §4 翻译成 `app/lib/data/dimensions.ts` + `app/lib/logic/scoring.ts`。
+2. 把 20 道主线题写进 `app/lib/data/questions.ts`,体裁按设计文档 §7.3 比例分配,每道标齐 §7.2 的选项设计原则。
+3. 把 20 道分支题写进 `app/lib/data/branches.ts`,按设计文档 §7.5.2 挂到对应的主线题上,遵守 §7.5.4 的分布约束。
 4. 实现设计文档 §7.4 的前置题和它的 4 种 routing(variants 可以先留一套默认措辞,routing-specific 措辞可以随后补齐)。
-5. 实现开发文档 §3 的完整编码管线:`PLAINTEXT_LENGTH = 42` / `CIPHERTEXT_LENGTH = 44`,包含 FNV-1a 校验位、`PERM_V1` 位置置换、`CHARMAP_V1` 字符替换。
-6. 实现设计文档 §6 的结果页结构:头图 + 类型名 + 代码(§6.1)、主独白(§6.2,每种类型一段 150 字的第二人称散文)、三个小板块(§6.3)、四条墨线(§6.4)、条件性追加块(§6.5)。共需要 32 段独白(16 显面 + 16 隐面)。
-7. 实现设计文档 §3.1–§3.3 的三种非典型答法的 UI 语义和计数逻辑,**禁止把它们折叠成单一的"跳过"**。
-8. 实现显 / 隐触发(设计文档 §4.3 的 `skipCount ≥ 3`)与独立代号映射(§5.2 的 `HIDDEN_ORIGIN`),用户侧只看到最终代号,不看到原坐标。
-9. 实现开发文档 §四 的本地存档机制和重测连线文案:`loadPrior` / `savePrior` / `buildTransitionLine`,写一份覆盖常见组合和家族级兜底的连线文案词典,和设置里的"清空历史"入口。
+5. 实现 `app/lib/logic/branching.ts`:`computeNextStep(runtime, questions, branches)` 根据已答 runtime 返回"下一步显示什么题",主线顺序为主,命中 trigger 就插入对应分支。`useQuizStore.advance()` 调用它。
+6. 实现开发文档 §3 的完整编码管线:`PLAINTEXT_LENGTH = 52` / `CIPHERTEXT_LENGTH = 54`,包含 FNV-1a 校验位、`PERM_V1` 位置置换、`CHARMAP_V1` 字符替换。`encode(rawAnswers)` + `decode(cipher)` + `derive(plaintext)` 三个函数各自 pure。
+7. 实现设计文档 §6 的结果页结构:头图 + 类型名 + 代码(§6.1)、主独白(§6.2,每种类型一段 150 字的第二人称散文)、三个小板块(§6.3)、四条墨线(§6.4,纯 CSS / SVG,**不要引入图表库**)、条件性追加块(§6.5)。共需要 32 段独白(16 显面 + 16 隐面)。
+8. 实现设计文档 §3.1–§3.3 的三种非典型答法的 UI 语义和计数逻辑,**禁止把它们折叠成单一的"跳过"**。对应 `AnswerCell` 的四种 kind。
+9. 实现显 / 隐触发(设计文档 §4.3 的 `skipCount ≥ 3`)与独立代号映射(§5.2 的 `HIDDEN_ORIGIN`),用户侧只看到最终代号,不看到原坐标。
+10. 实现开发文档 §四 的 `usePriorStore` + `buildTransitionLine`,写一份覆盖常见组合和家族级兜底的连线文案词典,以及结果页底部的"清空历史"入口。
+11. 实现 `/result-shell` 的 hydrate 后 navigate 逻辑(见 §1.4.2 的第 3 步)。
+12. 实现 `/result/:hash` 的 decode 失败时原地渲染温柔提示(设计文档 §3.3 的文案,当前开发文档 §3.3 也收录)。
 
-### 5.2 可选的后续延展(不影响上线)
+### 5.3 可选的后续延展(不影响上线)
 
 - **分享卡生成**:每种类型一张极简竖版图。
 - **「给你写信」模式**:把结果做成一封可以转发的信件格式。
