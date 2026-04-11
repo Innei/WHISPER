@@ -51,6 +51,8 @@ WHISPER 的结果**不是身份标签**，而是**状态切片**。
 
 这让 WHISPER 既可以被分享（因为头是稳定的），又每次都有一次性的个人感（因为里是当下生成的）。
 
+> **📚 研究依据** · 状态–特质区分是人格心理学的基础问题。Cattell（1966）最早系统区分了作为密度分布的「状态」与作为均值的「特质」；Fleeson（2001）进一步发现，即使在 Big Five 特质上得分高度稳定的人，其**逐日乃至逐时的行为表现**变异度仍然极大——这说明「最近的你」和「一贯的你」之间存在真实且可测的落差。WHISPER 选择测「最近的你」，不是在逃避精确，而是在测一个在心理学上真实存在的单位。
+
 ---
 
 ## 二、四大维度
@@ -65,6 +67,13 @@ WHISPER 不追求心理学严谨——它不是 ECR-R，不是 Big Five，更不
 | **温冷**         | **W（Warm · 温）**      | **C（Cool · 冷）**      | 体感温度：你需要被加热还是习惯体温略低的独处？ | 最近你怕冷吗？        |
 
 四个字母组合 → 2⁴ = **16 种明面类型**。
+
+> **📚 研究依据** · 四个维度各有独立的心理学研究传统，选取时有意对齐：
+>
+> - **光影（L/S）** 对应情感效价（valence）维度。Russell（1980）的情感环形模型（circumplex model of affect）把情绪体验两轴分解为效价（积极–消极）与唤起度；Watson & Clark（1984）进一步验证积极情感和消极情感是两个彼此独立的维度，而非同一连续体的两端。
+> - **近远（N/F）** 对应依恋行为系统（Bowlby, 1969；Ainsworth et al., 1978）——「想靠近」和「想保持距离」是依恋理论对接近/回避行为最核心的观察，在成人关系中同样稳定可测。
+> - **动静（M/Q）** 对应行为激活系统（BAS）与行为抑制系统（BIS；Carver & White, 1994）：BAS 高激活对应主动趋近（动），BIS 高激活对应抑制与回避（静）。
+> - **温冷（W/C）** 受具身认知研究启发：IJzerman & Semin（2009）与 Zhong & Leonardelli（2008）均发现心理上的归属感与字面意义的体感温度在神经表征层面部分共享——这让「最近你怕冷吗」不只是一个比喻，而是一个有具身基础的感受性问题。
 
 再叠加一层「**显 / 隐**」——不是通过打分得到，而是通过用户在答题里**选了多少次「说不出」/「暂时答不出来」**决定。跳过少 → 显面；跳过多 → 隐面。**说不出口的那部分，就是你最近真正藏起来的样子。**
 
@@ -109,6 +118,8 @@ FRAM (空相框) —— 原坐标 LFQC,光远静冷
 - 漂浮度不增加
 - 跳过 ≥ 3 次 → 触发隐面(类型代号从 4 字母坐标切换到独立代号,见 §5.2)
 
+> **📚 研究依据** · 「藏」的本质是**情绪压制**（expressive suppression；Gross, 1998）与**自我封闭**（self-concealment；Larson & Chastain, 1990）——心里有内容但主动压住不外化，两者均有明确的认知代价和生理测量相关。用「跳过计数」而不是「打低分」来捕捉这个状态，是因为「藏」的语义里最关键的不是方向，而是「不交出去」本身。
+
 文案标签统一为：「**这个问题我暂时答不出来**」。不要用「跳过」「不想答」，那两个词太冷。
 
 ### 3.2 放 · 「什么也没做，只是看到了」
@@ -122,6 +133,8 @@ FRAM (空相框) —— 原坐标 LFQC,光远静冷
 
 这是整个测试里最接近「禅」的选项，用户常常在答到这类选项时会停一下。要珍惜它，不要滥用——**不是每一题都适合出现「放」**。一般只有「关系温度」「旧事复活」「意外联系」这类题目才适合出这个选项。
 
+> **📚 研究依据** · 「放」在情绪调节分类里最接近**接纳**（acceptance）——让体验发生、观察它、允许它过去，而不试图改变或压制。Hayes 等（1999）在接受与承诺疗法（ACT）中将接纳确立为区别于回避和压制的独立调节策略；Gross（1998）同样将接纳与抑制并列，指出前者在长期心理健康上更优。WHISPER 给「放」赋予真实打分而非跳过，正是因为「允许发生」是一种真实的心理动作，不是中立。
+
 ### 3.3 晃 · 「都可以，我也不知道」
 
 用户的心境：**心里没有锚点，或者四个选项都像所以都不像。**这是一种暂时失能的状态，在生活里再正常不过，但它不是「藏」。
@@ -134,6 +147,8 @@ FRAM (空相框) —— 原坐标 LFQC,光远静冷
   > *PS：你这次答题的时候，好像有几道题你自己也没想清楚。这很正常——有些日子人就是没有锚点，像一条船在内湖里轻轻晃。今天的你测出来是「XX」，但也许下周再测，你会是别的什么。不用太认真。*
 
 这个注脚本身就是 WHISPER 的产品哲学——**承认测试可能没测准，这种坦诚比结果本身更打动人**。
+
+> **📚 研究依据** · 「晃」对应态度心理学中的**态度矛盾性**（attitudinal ambivalence；Newby-Clark et al., 2002）——不是没有态度，而是同时持有相互冲突的评价，导致无法落点。独立追踪漂浮度（而不是归入跳过）的设计，也呼应了 Marcia（1966）在 Erikson 同一性理论框架下对「漂移状态（identity diffusion）」的描述：不是拒绝，是暂时没有锚点——这和「心里有答案但不说」在心理机制上根本不同，不能合并处理。
 
 ### 3.4 三种被动的汇总表
 
@@ -186,6 +201,8 @@ FRAM (空相框) —— 原坐标 LFQC,光远静冷
 >
 > 这不是 bug。WHISPER 的语言底色就是偏向安静、克制、内省——遇到信息不足时，默认朝这个底色靠。这让整个测试的产品气质比打分结果本身更统一。如果未来有人想改这个规则，请先读完本节再改。
 
+> **📚 研究依据** · 这个 tie-break 的产品直觉和**消极偏向**（negativity bias；Baumeister et al., 2001；Rozin & Royzman, 2001）在认知结构上同构——大量证据表明，在信息不足时，人的直觉判断与注意资源会更多地朝向回避、内省、谨慎一侧倾斜，而非主动趋近。默认归到「影远静冷」侧，不是一个审美偏好，而是在顺应这种有实验证据支撑的认知惯性。
+
 ### 4.5 漂浮度
 
 ```
@@ -212,7 +229,7 @@ drift = 「都可以，我也不知道」的总次数
 这一节只讲写题的人需要知道的几条**不可回避的约束**,算法细节全部在 [`WHISPER-DEV.md §三`](./WHISPER-DEV.md)。
 
 - **主线 20 道,固定不可重排、不可插入中间**。新题只能整体替换一道旧题,不能挤进去。
-- **分支池上限 20 道**。超出上限就必须先退休一道,这是一个硬上限,不是建议。
+- **分支池上限 30 道**。超出上限就必须先退休一道,这是一个硬上限,不是建议。
 - **单题的打分选项顺序和分数一旦写定就不可调整**。改选项文案可以,但把第 2 个选项改到第 3 个位置,或者把 `+L` 改成 `+S`,都会让所有旧链接错位失效。
 - **每道题的非典型选项(`x` / `s` / `d`)的存在性不可变更**。写题时"这道题要不要给用户一个说不出口的出口"是一锤子买卖,决定之后不可回撤。
 - **三种非典型答法在编码里有各自的符号位**,不会被折叠成"跳过"——所以文案上也必须保持三种出口的语义独立,不要出现"说不出 = 都可以"这样的模糊措辞。
@@ -300,11 +317,11 @@ MOTH · 飞蛾
 
 ### 6.2 主独白（150 字左右，第二人称）
 
-写作规范见 §7。范例（晚风）：
+写作规范见 §7。全部 32 种独白正文在 [`WHISPER-MONOLOGUES.md`](./WHISPER-MONOLOGUES.md)。范例（晚风）：
 
 > 你是一阵晚风。
 >
-> 不急着去哪里，也不想回哪里。经过有人吃饭的窗户会慢一点，经过还亮着的便利店会再慢一点。你不喜欢被人握住，但你也不真的想离开——只是需要一点点流动的余地，好让那些没说出口的话可以被带走。
+> 不急着去哪里，也不想回哪里。经过有人吃饭的窗户会慢一点，经过还亮着的便利店会再慢一点。你不喜欢被人握住，但你也不真的想离开，只是需要一点点流动的余地，好让那些没说出口的话可以被带走。
 >
 > 最近你可能有点累，但你不会告诉别人。没关系，风本来就不用解释自己。
 
@@ -393,12 +410,13 @@ WHISPER 的语言不是「文艺」，是**安静**。分两个层面讲：底�
 - **留白比密度重要。**宁可少写一句，不要多写半句。说完的事就停，不要补一个总结、不要补一个升华。读者自己会补。
 - **动词优先，形容词克制。**「她把灯关了」胜过「那是一个安静而温柔的瞬间」。需要情绪时，把情绪藏到动作、物件、时间里——不要直接点名。
 - **名词要具体。**写「一只旧搪瓷杯」不要写「一件旧物」；写「凌晨三点的走廊灯」不要写「深夜的某个瞬间」。抽象词（孤独、温柔、治愈、疗愈、内耗、emo）一律换成具体画面。
-- **可以有一丝旧意，只在字词颗粒里。**偶尔一个「也罢」「便是」「不过如此」是允许的，一整段最多渗一个。**不要**出现「君」「为君」「之以乃则」「吾」这种半文言称谓——WHISPER 和 FWTI 最直观的分野就在这里：FWTI 是半文言自嘲腔，WHISPER 是现代白话里偶尔沉一下。
+- **古典意境可以渗进来，走的是意象和节奏，不是语法。**允许以物象直起句子（「水深的地方，没有涟漪」），允许感官细节向旧物、时辰、自然气候倾斜，允许「也罢」「便是」「不过如此」这类古典语气词在该收的地方出现，不限一整段一个，但不堆砌。**不要**出现「君」「为君」「之以乃则」「吾」这种半文言称谓，也不要用古典语法结构——WHISPER 的底子是现代白话，古典感只在意象颗粒里渗，不在句法里渗。
 - **中英混排只在必要时。**能用中文的地方全部用中文。英文只在代号（LAMP / MOTH / RUST）和技术词（localStorage）时出现。
 
 **7.1.2 禁忌 · 一个都不能有**
 
-- **不用感叹号。**题目、选项、结果页、过渡句，全部。一个都不要。问号可以，但克制——一页结果页里最多一个。
+- **不用感叹号。**题目、选项、结果页、过渡句，全部。一个都不要。问号可以，但克制，一页结果页里最多一个。
+- **不用破折号（——）。**用句号断，或者直接另起一句。破折号的节奏是解释性的、是在补充，WHISPER 的语法是说完就停，不解释。
 - **不用网络梗、年度热词、情绪化缩写。**禁用词（非穷举）：拉满、绝绝子、啊这、DNA 动了、yyds、破防、emo、内耗、精神状态、浓人淡人、I 人 E 人、小红书文案体、「家人们谁懂啊」、「真的会谢」、「我真的哭死」。这类词一旦混进来，整个安静的基调立刻塌掉。
 - **不用疗愈 / 治愈 / 鼓励话术。**不要出现「你值得」「你已经很好了」「请温柔对待自己」「抱抱你」这类话。WHISPER 不是来安慰读者的，是来陪读者安静一会儿的——这两件事非常不同。
 - **不用断言式人设。**避免「你就是那个 ___ 的人」「你天生 ___」这类句式。结果页说的永远是**这一刻**的你，不是**永远**的你。
@@ -526,10 +544,10 @@ branch = {
 #### 7.5.4 分支与主线的比例建议
 
 - **主线 20 道,每道体裁按 §7.3 比例分配**(8 情境 + 7 意象 + 5 补全,可调)。
-- **分支池固定 20 道,单次作答平均触发 10–15 道**。挂分支的主线题数大约是 14/20,剩下 6 道主线题故意不挂分支(用作节奏换气)。
-- **分支集中在主线的第 4–第 17 题之间**。主线前 3 题和最后 3 题不挂分支——前面是让用户进入状态,后面是让用户开始合上情绪,都不能被追问打断。
+- **分支池固定 30 道,单次作答平均触发 12–16 道**,总题数落在 32–36 区间,上下浮动不超过 40。挂分支的主线题数大约是 16/20,剩下 4 道主线题故意不挂分支(用作节奏换气)。
+- **分支集中在主线的第 3–第 18 题之间**。主线前 2 题和最后 2 题不挂分支——前面是让用户进入状态,后面是让用户开始合上情绪,都不能被追问打断。
 - **每道主线题最多挂 2 条分支**。理由是: 如果四个选项里有三条都挂分支,那这道主线题本身就有问题——它没在打分,它在当路由器。WHISPER 不要这种题。
-- **20 这个数字是编码层的硬上限**。分支池扩到 21 就会撞上分享链接的固定长度(见 §4.6.2 的约束条款),这是有意的:它强制设计者做减法,而不是无限追问。分支的技术实现细节(明文格式里的分支槽、字典序映射、未触发时的占位符)参见 [`WHISPER-DEV.md §3.1`](./WHISPER-DEV.md)。
+- **30 这个数字是编码层的硬上限**。分支池扩到 31 就会撞上分享链接的固定长度(见 §4.6.2 的约束条款)。分支的技术实现细节(明文格式里的 30 个分支槽、字典序映射、未触发时的占位符)参见 [`WHISPER-DEV.md §3.1`](./WHISPER-DEV.md)。
 
 ---
 
@@ -589,7 +607,33 @@ branch = {
 
 ---
 
-## 九、修订日志
+## 九、文献注释
+
+以下是文档各节「📚 研究依据」块所引用的一次文献，供查阅核实。WHISPER 不是学术工具，不需要做文献综述——这些引用只是「设计直觉背后有学术锚点」的说明，而不是「本测试在学术上已被验证」的主张。
+
+| 引用 | 条目 |
+| ---- | ---- |
+| Ainsworth et al. (1978) | Ainsworth, M. D. S., Blehar, M. C., Waters, E., & Wall, S. (1978). *Patterns of attachment: A psychological study of the strange situation*. Erlbaum. [Google Scholar](https://scholar.google.com/scholar?q=Patterns+of+attachment+Ainsworth+1978) |
+| Baumeister et al. (2001) | Baumeister, R. F., Bratslavsky, E., Finkenauer, C., & Vohs, K. D. (2001). Bad is stronger than good. *Review of General Psychology*, *5*(4), 323–370. [doi:10.1037/1089-2680.5.4.323](https://doi.org/10.1037/1089-2680.5.4.323) |
+| Bowlby (1969) | Bowlby, J. (1969). *Attachment and loss, Vol. 1: Attachment*. Basic Books. [Google Scholar](https://scholar.google.com/scholar?q=Attachment+and+loss+Bowlby+1969) |
+| Carver & White (1994) | Carver, C. S., & White, T. L. (1994). Behavioral inhibition, behavioral activation, and affective responses to impending reward and punishment: The BIS/BAS scales. *Journal of Personality and Social Psychology*, *67*(2), 319–333. [doi:10.1037/0022-3514.67.2.319](https://doi.org/10.1037/0022-3514.67.2.319) |
+| Cattell (1966) | Cattell, R. B. (1966). The data box: Its ordering of total resources in terms of possible relational systems. In R. B. Cattell (Ed.), *Handbook of Multivariate Experimental Psychology* (pp. 67–128). Rand McNally. [Google Scholar](https://scholar.google.com/scholar?q=Cattell+data+box+Handbook+Multivariate+Experimental+Psychology+1966) |
+| Erikson (1963) | Erikson, E. H. (1963). *Childhood and society* (2nd ed.). Norton. [Google Scholar](https://scholar.google.com/scholar?q=Childhood+and+society+Erikson+1963) |
+| Fleeson (2001) | Fleeson, W. (2001). Toward a structure- and process-integrated view of personality: Traits as density distributions of states. *Journal of Personality and Social Psychology*, *80*(6), 1011–1027. [doi:10.1037/0022-3514.80.6.1011](https://doi.org/10.1037/0022-3514.80.6.1011) |
+| Gross (1998) | Gross, J. J. (1998). Antecedent- and response-focused emotion regulation: Divergent consequences for experience, expression, and physiology. *Journal of Personality and Social Psychology*, *74*(1), 224–237. [doi:10.1037/0022-3514.74.1.224](https://doi.org/10.1037/0022-3514.74.1.224) |
+| Hayes et al. (1999) | Hayes, S. C., Strosahl, K. D., & Wilson, K. G. (1999). *Acceptance and commitment therapy: An experiential approach to behavior change*. Guilford Press. [Google Scholar](https://scholar.google.com/scholar?q=Acceptance+and+commitment+therapy+Hayes+Strosahl+Wilson+1999) |
+| IJzerman & Semin (2009) | IJzerman, H., & Semin, G. R. (2009). The thermometer of social relations: Mapping social proximity on temperature. *Psychological Science*, *20*(10), 1214–1220. [doi:10.1111/j.1467-9280.2009.02434.x](https://doi.org/10.1111/j.1467-9280.2009.02434.x) |
+| Larson & Chastain (1990) | Larson, D. G., & Chastain, R. L. (1990). Self-concealment: Conceptualization, measurement, and health implications. *Journal of Social and Clinical Psychology*, *9*(4), 439–455. [doi:10.1521/jscp.1990.9.4.439](https://doi.org/10.1521/jscp.1990.9.4.439) |
+| Marcia (1966) | Marcia, J. E. (1966). Development and validation of ego-identity status. *Journal of Personality and Social Psychology*, *3*(5), 551–558. [doi:10.1037/h0023281](https://doi.org/10.1037/h0023281) |
+| Newby-Clark et al. (2002) | Newby-Clark, I. R., McGregor, I., & Zanna, M. P. (2002). Thinking and caring about cognitive inconsistency: When and for whom does attitudinal ambivalence feel uncomfortable? *Journal of Personality and Social Psychology*, *82*(2), 157–166. [doi:10.1037/0022-3514.82.2.157](https://doi.org/10.1037/0022-3514.82.2.157) |
+| Rozin & Royzman (2001) | Rozin, P., & Royzman, E. B. (2001). Negativity bias, negativity dominance, and contagion. *Personality and Social Psychology Review*, *5*(4), 296–320. [doi:10.1207/S15327957PSPR0504_2](https://doi.org/10.1207/S15327957PSPR0504_2) |
+| Russell (1980) | Russell, J. A. (1980). A circumplex model of affect. *Journal of Personality and Social Psychology*, *39*(6), 1161–1178. [doi:10.1037/h0077714](https://doi.org/10.1037/h0077714) |
+| Watson & Clark (1984) | Watson, D., & Clark, L. A. (1984). Negative affectivity: The disposition to experience aversive emotional states. *Psychological Bulletin*, *96*(3), 465–490. [doi:10.1037/0033-2909.96.3.465](https://doi.org/10.1037/0033-2909.96.3.465) |
+| Zhong & Leonardelli (2008) | Zhong, C.-B., & Leonardelli, G. J. (2008). Cold and lonely: Does social exclusion literally feel cold? *Psychological Science*, *19*(9), 838–842. [doi:10.1111/j.1467-9280.2008.02165.x](https://doi.org/10.1111/j.1467-9280.2008.02165.x) |
+
+---
+
+## 十、修订日志
 
 本文档尚在设计阶段,改动直接落在原文。正式立项之后再启用日志。
 

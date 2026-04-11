@@ -10,25 +10,224 @@
 
 ## 一、工程底座
 
-前端基础设施不需要从零搭建,直接照搬现有 Solid.js + Vike 项目的范式:
+### 1.1 技术栈
 
-- **Solid.js + Vike** 的 SSG 路由和惯例布局(`+config.ts` / `+Layout.tsx` / `+Head.tsx`)
-- **主题切换**:`localStorage` + `+Head.tsx` 的内联引导脚本防闪烁
-- **`/result/@hash` 动态路由的静态壳**:Vercel 静态输出用 rewrite 把 `/result/:hash*` 导到 `/result-shell`,静态壳 hydrate 之后用 `onHydrationEnd` 再次 navigate 进入真正的动态路由
-- **资源打包**:`import.meta.glob` 打包头图资源
+| 层 | 选型 | 备注 |
+| -- | ---- | ---- |
+| UI 框架 | **React 19** | 函数组件 + Hooks,不用 class |
+| 构建 | **Vite 6** | 开发 dev server + 生产 build |
+| 路由 | **React Router v7 · Framework mode** | 用官方 Vite 插件(`@react-router/dev`),走 file-based routing(`app/routes/*.tsx`),开启 prerender |
+| 状态管理 | **Zustand** | 多 store 按领域拆分,见 §1.3。prior 存档走 `zustand/middleware` 的 `persist` |
+| 类型 | **TypeScript strict** | 无单独 lint / formatter,类型检查靠 `tsc --noEmit` 和 `vite build` |
+| 样式 | **CSS Modules + CSS 变量** | 主题(`data-theme="dark"` on `<html>`)+ 全局变量 + 模块化局部样式。不引 Tailwind / UnoCSS / Emotion,保持 WHISPER 的克制语法 |
+| 包管理器 | **pnpm** | 和 fwti 一致 |
+| 部署 | **Vercel** | `build/client` 为静态产物(RR7 默认输出目录),`vercel.json` 写 rewrite(见 §1.4) |
 
-**需要独立实现的只有语义层**:
+### 1.2 渲染策略 —— "两静一动"
+
+WHISPER 一共三条路由,渲染方式故意分两档:
+
+| 路由 | 渲染方式 | 说明 |
+| ---- | -------- | ---- |
+| `/` | **SSG 预渲染** | 首屏就是一个极简散文式开场,适合预渲染。hydrate 之后可以点"开始"跳 `/quiz` |
+| `/quiz` | **SSG 预渲染** | 壳是静态的(标题、进度条骨架、主题变量),题目和选项交互全部在 hydrate 之后激活。虽然题库数据打进 bundle,但页面结构可以 prerender |
+| `/result/:hash` | **纯 SPA,客户端渲染** | **不参与 SSG**。原因:hash 内容千差万别(16+16=32 种类型 × 维度分数微调),不可能为每个 hash 预渲染一个 HTML;而且 prior 存档只存在客户端,SSR 也拿不到。Vercel 通过 rewrite 把这条路径导到一个静态壳,壳 hydrate 后读 URL → 解码 → 渲染 |
+
+这种"两静一动"的选型效果:首页和答题页首屏**没有空白**(SSG 产出完整 HTML),结果页首屏**短暂空白**(rewrite 到壳,壳里是主题底色 + 极简 loading 占位,hydrate 后才显形),这个短暂空白是换来"每个结果都是新鲜生成"的可接受代价。
+
+### 1.3 状态管理 —— 多 store 按领域拆分
+
+所有全局可变状态都放在 Zustand store 里。**按领域拆,不共用一个根 store**——调试时每个 store 的 subscribe 日志独立,读写边界也清晰。
+
+```ts
+// app/stores/useQuizStore.ts
+//   - 答题进行时的当前状态:routing、已作答的 answers、已触发的分支 id 列表、游标
+//   - 只在 /quiz 页面里被读写,进入 /result 时 consume 一次然后 reset
+//   - 不 persist —— 刷新或退出就归零,对应设计文档 §6.5.1"中途退出不写"
+
+interface QuizState {
+  routing: Routing | null;              // 前置题答完之前是 null
+  answers: Record<number, AnswerCell>;  // key = question.id (主线用数字 id,分支用字符串 id 时存另一张表,见 §二)
+  branchAnswers: Record<string, AnswerCell>;
+  triggeredBranchIds: string[];         // 按触发顺序
+  cursor: number;                       // 当前显示到第几题(主线 + 已触发分支的总和下标)
+  setRouting(r: Routing): void;
+  answerTrunk(questionId: number, cell: AnswerCell): void;
+  answerBranch(branchId: string, cell: AnswerCell): void;
+  advance(): void;                      // cursor++;必要时把新触发的分支压进 triggeredBranchIds
+  reset(): void;
+}
+
+// app/stores/useThemeStore.ts
+//   - light / dark / auto
+//   - 通过 zustand persist 写 localStorage(键名 'whisper-theme')
+//   - 订阅 store 把值同步到 <html data-theme="...">
+//   - 防闪烁:见 §1.4.3
+
+interface ThemeState {
+  theme: 'light' | 'dark' | 'auto';
+  setTheme(t: 'light' | 'dark' | 'auto'): void;
+}
+
+// app/stores/usePriorStore.ts
+//   - 只存上一次测试的 ciphertext + savedAt(开发文档 §四)
+//   - 通过 zustand persist 写 localStorage(键名 'whisper-prior-result')
+//   - savePrior(current) 在 /result 页 mount 完成后调用一次
+//   - 当前设计没有 /settings,"清空历史"入口放在结果页底部一行克制的文字链
+
+interface PriorState {
+  prior: PriorRecord | null;   // 见 §二 的 PriorRecord
+  savePrior(ciphertext: string): void;
+  clearPrior(): void;
+}
+```
+
+**store 之间不互相 import**。如果某个组件需要组合两个 store 的状态,在**组件层**同时调用两个 hook,不要做 store → store 的引用。这条规则避免循环依赖,也让每个 store 都能单独 unit-test。
+
+**持久化的边界要守住**。只有 `useThemeStore` 和 `usePriorStore` 走 `persist` 中间件,`useQuizStore` 绝对不持久化——答题过程里的中间状态如果被写进 localStorage,刷新重开会进入一个心理上"很奇怪"的状态:用户以为自己开始了新测试,但题号从一半开始。设计文档 §6.5.1 "中途退出不写"的规则就是冲这个来的。
+
+`persist` 中间件使用要点:
+
+- **每个 persist store 独立 key**,不要共用 `whisper-state` 这种笼统键名。
+- **`partialize` 明确白名单**。例如 `usePriorStore` 只写 `{ prior }` 字段,不写 setter 或派生值。
+- **`version` 字段**写定,升级结构时写 `migrate` 函数优雅降级(不然旧数据反序列化失败,`prior` 直接 `null`,用户丢失时间线)。
+- **SSR 安全**。RR7 的 `/` 和 `/quiz` 会在构建时预渲染,persist 的 `createJSONStorage(() => localStorage)` 必须被包在 `typeof window !== 'undefined'` 的判断里,或者直接用 `createJSONStorage` 的默认参数(它会自动 fallback 到 noop storage)。
+
+### 1.4 路由 —— React Router v7 Framework mode
+
+用官方 Vite 插件 `@react-router/dev`。文件结构:
 
 ```
-src/data/dimensions.ts   ← 四大维度定义(见设计文档 §2)
-src/data/questions.ts    ← 20 道主线题(见设计文档 §7.5.1 / §8)
-src/data/branches.ts     ← 20 道分支池(见设计文档 §7.5)
-src/data/personalities.ts ← 32 种类型的独白和小板块(见设计文档 §5 / §6)
-src/logic/scoring.ts     ← 四维打分、tie-break、显隐判定(见设计文档 §4.1–§4.5)
-src/logic/codec.ts       ← 编码管线(见开发文档 §三)
-src/logic/archive.ts     ← 本地存档 + 重测连线(见开发文档 §四)
-src/logic/transitions.ts ← 连线文案词典(见开发文档 §四)
+app/
+  root.tsx                 ← 根布局,类似 fwti 的 +Layout.tsx。<html>/<head>/<body>、
+                             主题 bootstrap 脚本(防闪烁)、全局样式、<Outlet />
+  routes.ts                ← 路由表,显式枚举三条路由 + result-shell 壳
+  routes/
+    _index.tsx             ← /                SSG 预渲染,首页
+    quiz.tsx               ← /quiz             SSG 预渲染,答题
+    result.$hash.tsx       ← /result/:hash     客户端渲染,不 prerender
+    result-shell.tsx       ← /result-shell     SSG 预渲染的静态壳,见 §1.4.2
+  styles/
+    global.css             ← CSS 变量 + 全局样式
+  lib/                     ← 数据层 / 逻辑层,见 §1.6
+  stores/                  ← §1.3 的三个 store
+  components/              ← UI 组件
+  assets/
+    portraits/             ← 32 张 webp 头图,文件名严格等于类型代号
 ```
+
+#### 1.4.1 预渲染配置
+
+`react-router.config.ts`:
+
+```ts
+import type { Config } from '@react-router/dev/config';
+
+export default {
+  ssr: false,            // 不跑服务器,只要 SSG 静态产物
+  prerender: [
+    '/',
+    '/quiz',
+    '/result-shell',     // 注意:不预渲染具体的 /result/:hash
+  ],
+} satisfies Config;
+```
+
+`/result/:hash` **不出现在 `prerender` 列表里**——它的数据依赖 URL + localStorage,预渲染会产出 32 种类型里的哪一种都讲不通,索性整条路径在构建产物里不生成任何 HTML,由 §1.4.2 的 rewrite 兜底。
+
+#### 1.4.2 `/result/:hash` 的静态壳 —— rewrite 方案
+
+静态托管(Vercel 静态输出)不认识 `/result/<任意>`,默认会 404。解决方案和 fwti 完全一致:
+
+1. **构建时产出一个 `/result-shell` 的静态页**。壳里有主题变量、背景、克制的加载占位(不是 spinner,是一行比主独白字号小一号的灰字,例如"……")。**不包含任何结果数据**。
+
+2. **`vercel.json` 里配 rewrite**:
+
+   ```json
+   {
+     "rewrites": [
+       { "source": "/result/:hash*", "destination": "/result-shell" }
+     ]
+   }
+   ```
+
+3. **静态壳 hydrate 时读 `window.location.pathname`**,如果命中形如 `/result/<字符串>`,调用 `navigate(window.location.pathname, { replace: true })` 把 React Router 的 URL 状态切到真正的 `result.$hash.tsx` 路由组件;如果直接到了 `/result-shell` 本身(没有 hash),`navigate('/', { replace: true })` 退回首页。
+
+   这段 navigate 写在 `app/routes/result-shell.tsx` 的 `useEffect(() => { ... }, [])` 里,只在 `typeof window !== 'undefined'` 时执行,避免 prerender 阶段误跑。RR7 的 Framework mode 在 hydrate 完成之前不会跑 useEffect,等价于 fwti 的 `+onHydrationEnd.ts` 时机。
+
+4. **`result.$hash.tsx` 本身**只做三件事:从 `useParams()` 拿到 `hash`,调 `decode(hash)`,渲染结果页。如果 `decode` 返回 `{ retired: true }`,就在当前页**原地渲染**温柔提示(开发文档 §3.3 的文案),**不跳转** —— 跳转会让用户的 URL 历史栈变脏。
+
+这条路径的观感:用户点了一个分享链接 → Vercel 返回 `/result-shell` 的 HTML(极小,主题底色 + 一行"……")→ 浏览器 parse + 执行 JS → hydrate → `useEffect` 触发 → `navigate('/result/kZa...')` → React 挂载 `result.$hash.tsx` → decode → 画出结果。从点击到看到类型名大约 100–300ms,这段时间屏幕不是白的,是主题色 + 一行省略号。
+
+#### 1.4.3 `<head>` 和防闪烁
+
+RR7 的 `app/root.tsx` 是全站的 `<html>` 包裹。主题防闪烁的脚本必须**同步内联**在 `<head>` 里,在任何 CSS 加载前就读 `localStorage('whisper-theme')` 并给 `<html>` 加 `data-theme` 属性——和 fwti 的 `+Head.tsx` 内联脚本思路完全一致。
+
+```tsx
+// app/root.tsx (节选)
+<head>
+  <meta charSet="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>晚风集 · WHISPER</title>
+  <Meta />
+  <Links />
+  <script
+    dangerouslySetInnerHTML={{
+      __html: `(function(){try{
+        var raw = localStorage.getItem('whisper-theme');
+        var t = raw ? JSON.parse(raw).state.theme : 'auto';
+        var resolved = t === 'auto'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : t;
+        document.documentElement.setAttribute('data-theme', resolved);
+      }catch(_){ document.documentElement.setAttribute('data-theme','light'); }}())`,
+    }}
+  />
+</head>
+```
+
+注意读法:`useThemeStore` 走的是 `zustand/middleware` 的 `persist`,默认序列化后 localStorage 里存的是 `{"state":{"theme":"dark"},"version":0}` 这种结构,所以 bootstrap 脚本要 `JSON.parse` 再取 `.state.theme`。这段脚本在 hydrate 之前就跑,用户**永远不会看到白底闪一下再切黑底**。zustand 的 `useThemeStore` 在 hydrate 之后接管,只负责响应用户在 UI 里的主题切换。
+
+### 1.5 资源打包
+
+头图资源(设计文档 §6.1 的竖版插画/照片,共 32 张)用 Vite 的 `import.meta.glob` 一次性收齐:
+
+```ts
+// app/lib/portraits.ts
+const modules = import.meta.glob('../assets/portraits/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+
+export function getPortrait(code: TypeCode): string | undefined {
+  const entry = Object.entries(modules).find(([path]) => path.endsWith(`/${code}.webp`));
+  return entry?.[1];
+}
+```
+
+这样只要资源文件名严格匹配类型代号(显面 4 字母坐标 / 隐面独立代号),Vite 会在 build 时把用到的 webp 打进 bundle,未命名的会被 tree-shake 掉。missing asset 静默渲染占位块而不是报错——和 fwti 一致。
+
+### 1.6 数据层和逻辑层
+
+**只实现语义层**,工程底座全部靠 React + RR7 + Vite 的默认能力:
+
+```
+app/lib/data/
+  dimensions.ts      ← 四大维度定义(设计文档 §2)
+  questions.ts       ← 20 道主线题(设计文档 §7.5.1 / §8)
+  branches.ts        ← 20 道分支池(设计文档 §7.5)
+  personalities.ts   ← 32 种类型的独白和小板块(设计文档 §5 / §6)
+
+app/lib/logic/
+  scoring.ts         ← 四维打分、tie-break、显隐判定(设计文档 §4.1–§4.5)
+  codec.ts           ← 编码管线(开发文档 §三)
+  branching.ts       ← 根据主线题 + 已答 answer 计算"下一题是什么",
+                       命中分支的 trigger 就把分支插进序列,否则顺位下一道主线
+  transitions.ts     ← 连线文案词典(开发文档 §四)
+```
+
+**本地存档 `archive.ts` 被 `usePriorStore` 的 persist 中间件自然覆盖,所以不另外建文件**——store 本身就是存档 API。开发文档 §四 的 `savePrior` / `loadPrior` 是 store 上的方法,不是独立的 library 函数。
 
 工程底座是共享的,产品语义是独立的——这条边界要守住。
 
@@ -172,13 +371,15 @@ function buildTransitionLine(prior: Result, current: Result): string;
 编码器先在内部构造一份**明文序列**(plaintext),长度**固定 42 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 20 分支槽位:
 
 ```
-plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b20>
+plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b30>
 ```
 
 - `q1..q20`:主线 20 道题的答案,顺序固定,每题一个字符。
-- `b1..b20`:**分支槽**,按分支池 id 字典序固定映射——触发的分支填该分支的答案字符,未触发的分支槽填 `-`。
+- `b1..b30`:**分支槽**,按分支池 id 字典序固定映射——触发的分支填该分支的答案字符,未触发的分支槽填 `-`。
 
-这样任何一次作答都产生同样长度的 42 字符明文,不因触发多少分支而变化。分支池大小固定为 20 道(见设计文档 §7.5.4),这是一个硬上限:如果以后题库扩到 21 道以上分支,就必须做一次明文格式升级,这是目前设计中唯一允许动编码格式的理由。
+这样任何一次作答都产生同样长度的 52 字符明文,不因触发多少分支而变化。分支池大小固定为 30 道(见设计文档 §7.5.4),这是一个硬上限:如果以后题库扩到 31 道以上分支,就必须做一次明文格式升级,这是目前设计中唯一允许动编码格式的理由。
+
+明文长度固定为 **52 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 30 分支槽位。密文长度 **54 字符**（+ 2 校验位）。
 
 - `version`:1 位字符,当前 `1`。
 - `routing`:1 位字符,前置题选项,`0` = sunday / `1` = latenight / `2` = morning / `3` = afterdinner。
@@ -216,8 +417,8 @@ augmented = plaintext + checksum
 用一个**版本专属的固定置换表** `PERM_V1` 对 `augmented` 做重新排序:
 
 ```ts
-const PERM_V1: readonly number[] = [ /* 固定 44 长整数数组,示例略 */ ];
-// (长度 = 44 = 42 明文 + 2 校验)
+const PERM_V1: readonly number[] = [ /* 固定 54 长整数数组,示例略 */ ];
+// (长度 = 54 = 52 明文 + 2 校验)
 ```
 
 `PERM_V1` 是**冻结**的固定常量,不是随机生成的——它一旦写死就必须保持不变,否则所有旧链接失效。生成这张表的方式:用一个固定种子(如 `whisper-shuffle-seed`)喂给 xorshift 之类的简单 PRNG,跑 Fisher-Yates 洗牌,把结果抄进常量文件。这个过程只做一次。后缀 `_V1` 只是字典里一个冻结标签,不代表"还会有下一个版本"——见 §3.5 的冻结条款。
@@ -248,7 +449,7 @@ const CHARMAP_V1 = {
 ciphertext = CHARMAP_V1.apply( PERM_V1.apply( plaintext + checksum ) )
 ```
 
-ciphertext 是 44 字符长,完全由上面 14 种映射后字符组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
+ciphertext 是 54 字符长,完全由上面 14 种映射后字符组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
 
 ### 3.3 解码管线
 
@@ -256,8 +457,8 @@ ciphertext 是 44 字符长,完全由上面 14 种映射后字符组成。URL �
 
 1. 反查 `CHARMAP_V1` 把 ciphertext 还原成置换后的明文 + 校验
 2. 反查 `PERM_V1` 还原成原始顺序的 `plaintext + checksum`
-3. 检查长度是否等于 44
-4. 取前 42 位作为 plaintext,最后 2 位作为 checksum
+3. 检查长度是否等于 54
+4. 取前 52 位作为 plaintext,最后 2 位作为 checksum
 5. 对 plaintext 重算 `fnv1a32` 的 base36 校验,和 checksum 对比
 6. 如果校验通过、版本号字段(plaintext[0])等于预期值、routing 字段合法、每题字符都在允许取值集内——**解码成功**,返回结果
 7. 否则路由到温柔提示页:
@@ -286,7 +487,7 @@ ciphertext 是 44 字符长,完全由上面 14 种映射后字符组成。URL �
 1. **主线题目顺序不可重排**,位置 `q1..q20` 的题目固定。
 2. **主线题目不可插入中间**,已冻结的 20 道就是 20 道。
 3. **分支 id 一旦写进分支池就不可重命名**——分支槽按 id 字典序映射,改 id 就会错位。
-4. **分支池大小固定为 20 道**。要新增分支就必须先退休一个,保持总数 20。
+4. **分支池大小固定为 30 道**。要新增分支就必须先退休一个,保持总数 30。
 5. **单题的打分选项(`0-9`)顺序和分数不可调整**,`q7 = 3` 的语义永远不变。
 6. **单题的 `x` / `s` / `d` 选项的存在性不可变更**,因为 `x` 在 q7 里是否合法决定了校验结果。
 7. `PERM_V1`、`CHARMAP_V1`、checksum 算法、明文 42 / 密文 44 长度**全部冻结**。
@@ -304,11 +505,11 @@ ciphertext 是 44 字符长,完全由上面 14 种映射后字符组成。URL �
 // src/logic/codec.ts ——— 编码常量和函数
 
 export const TRUNK_COUNT = 20;
-export const BRANCH_SLOT_COUNT = 20;
-export const PLAINTEXT_LENGTH = 42;   // 1 version + 1 routing + 20 trunk + 20 branch slots
-export const CIPHERTEXT_LENGTH = 44;  // + 2 checksum
+export const BRANCH_SLOT_COUNT = 30;
+export const PLAINTEXT_LENGTH = 52;   // 1 version + 1 routing + 20 trunk + 30 branch slots
+export const CIPHERTEXT_LENGTH = 54;  // + 2 checksum
 
-export const PERM_V1: readonly number[] = [/* 固定 44 长数组 */];
+export const PERM_V1: readonly number[] = [/* 固定 54 长数组 */];
 export const CHARMAP_V1: Readonly<Record<string, string>> = {/* 14→14 双射 */};
 export const UNCHARMAP_V1: Readonly<Record<string, string>> = {/* 反向 14→14 */};
 
