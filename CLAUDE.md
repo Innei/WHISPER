@@ -12,11 +12,12 @@ Read these before making any product or visual decisions:
 - **`WHISPER-BLOCKS.md`** — personality block copy (moment/avoid/book per type)
 - **`WHISPER-MONOLOGUES.md`** — monologue text for each personality type
 - **`WHISPER-QUESTIONS.md`** — all trunk questions and branch questions
+- **`WHISPER-SCORING-RATIONALE.md`** — per-option scoring rationale: why each option maps to its dimensions
 - **`WHISPER-TRANSITIONS.md`** — transition text between quiz sections
 
 When documents disagree: `WHISPER.md` is intent, `WHISPER-DEV.md` is implementation, `WHISPER-DESIGN.md` is visual contract.
 
-**Code ↔ 文档同步：** 修改代码后，必须将变更同步到对应的设计文档。例如：改了题目/选项 → 更新 `WHISPER-QUESTIONS.md`；改了人格文案 → 更新 `WHISPER-MONOLOGUES.md` / `WHISPER-BLOCKS.md`；改了评分逻辑或编码常量 → 更新 `WHISPER-DEV.md`；改了色值/字体/动效 → 更新 `WHISPER-DESIGN.md`；改了类型体系或产品语调 → 更新 `WHISPER.md`。反之亦然：修改设计文档后，相关代码也须同步。
+**Code ↔ 文档同步：** 修改代码后，必须将变更同步到对应的设计文档。例如：改了题目/选项/赋分 → 更新 `WHISPER-QUESTIONS.md` 和 `WHISPER-SCORING-RATIONALE.md`；改了人格文案 → 更新 `WHISPER-MONOLOGUES.md` / `WHISPER-BLOCKS.md`；改了评分逻辑或编码常量 → 更新 `WHISPER-DEV.md`；改了色值/字体/动效 → 更新 `WHISPER-DESIGN.md`；改了类型体系或产品语调 → 更新 `WHISPER.md`。反之亦然：修改设计文档后，相关代码也须同步。
 
 ## Commands
 
