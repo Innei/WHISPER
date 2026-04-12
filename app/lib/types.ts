@@ -60,6 +60,11 @@ export interface Option {
   triggerBranchId?: string;
 }
 
+export interface QuestionVariant {
+  prompt?: string;
+  options?: Option[];
+}
+
 export interface Question {
   id: number;
   code: `Q${string}`;
@@ -67,6 +72,7 @@ export interface Question {
   prompt: string;
   options: Option[];
   branchIds: string[];
+  variants?: Partial<Record<Routing, QuestionVariant>>;
 }
 
 export interface Branch {
@@ -76,6 +82,7 @@ export interface Branch {
   kind: QuestionKind;
   prompt: string;
   options: Option[];
+  variants?: Partial<Record<Routing, QuestionVariant>>;
 }
 
 export type AnswerCell =

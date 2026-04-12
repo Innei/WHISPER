@@ -5,6 +5,7 @@ import type { Route } from "./+types/_index";
 import { OptionRow } from "~/components/OptionRow";
 import { PageFrame } from "~/components/PageFrame";
 import { routingOptions } from "~/lib/data/questions";
+import { encodeQuizState } from "~/lib/logic/codec";
 import { springs } from "~/lib/motion";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./_index.css";
@@ -95,7 +96,13 @@ export default function Index() {
               label={option.label}
               onSelect={() => {
                 setRouting(option.key);
-                navigate("/quiz");
+                navigate(
+                  `/quiz?state=${encodeQuizState({
+                    routing: option.key,
+                    trunkAnswers: {},
+                    branchAnswers: {},
+                  })}`,
+                );
               }}
             />
           ))}

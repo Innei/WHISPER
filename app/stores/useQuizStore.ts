@@ -5,6 +5,7 @@ import type { AnswerCell, QuizRuntime, Routing } from "~/lib/types";
 
 interface QuizState extends QuizRuntime {
   setRouting: (routing: Routing) => void;
+  restore: (runtime: QuizRuntime) => void;
   answerTrunk: (questionId: number, cell: AnswerCell) => void;
   answerBranch: (branchId: string, cell: AnswerCell) => void;
   advance: () => void;
@@ -20,12 +21,20 @@ const initialState: QuizRuntime = {
   cursor: 0,
 };
 
-export const useQuizStore = create<QuizState>()((set, get) => ({
+export const useQuizStore = create<QuizState>()((set) => ({
   ...initialState,
   setRouting: (routing) =>
     set({
       ...initialState,
       routing,
+    }),
+  restore: (runtime) =>
+    set({
+      routing: runtime.routing,
+      trunkAnswers: { ...runtime.trunkAnswers },
+      branchAnswers: { ...runtime.branchAnswers },
+      triggeredBranchIds: [...runtime.triggeredBranchIds],
+      cursor: runtime.cursor,
     }),
   answerTrunk: (questionId, cell) =>
     set((state) => {

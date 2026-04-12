@@ -8,6 +8,9 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import "@fontsource/cormorant-garamond/400.css";
+import "@fontsource/noto-serif-sc/400.css";
+import "@fontsource/noto-serif-sc/500.css";
 import "~/styles/tokens.css.ts";
 import "~/styles/reset.css.ts";
 

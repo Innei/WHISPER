@@ -1,10 +1,16 @@
 import { branchSlotIds, branchesById, questionsById } from "~/lib/data/questions";
-import type { AnswerCell, RawAnswers, Result, Routing } from "~/lib/types";
+import {
+  buildQuizFlow,
+  getTriggeredBranchIds,
+  pruneBranchAnswers,
+} from "~/lib/logic/branching";
+import type { AnswerCell, QuizRuntime, RawAnswers, Result, Routing } from "~/lib/types";
 import {
   deserializeAnswerCell,
   deriveResult,
   validateSerializedAnswer,
 } from "~/lib/logic/scoring";
+import { isQuestionStep } from "~/lib/types";
 
 export const TRUNK_COUNT = 20;
 export const BRANCH_SLOT_COUNT = 30;
@@ -126,13 +132,13 @@ export function encode(rawAnswers: RawAnswers) {
   return applyCharmap(applyPermutation(augmented));
 }
 
-export function decode(ciphertext: string): Result | { retired: true } {
+function decodeRawAnswers(ciphertext: string, allowIncompleteTrunk: boolean) {
   if (ciphertext.length !== CIPHERTEXT_LENGTH) {
-    return { retired: true };
+    return null;
   }
 
   if (!ciphertext.split("").every((char) => char in UNCHARMAP_V1)) {
-    return { retired: true };
+    return null;
   }
 
   const restored = reversePermutation(reverseCharmap(ciphertext));
@@ -140,7 +146,7 @@ export function decode(ciphertext: string): Result | { retired: true } {
   const checksum = restored.slice(PLAINTEXT_LENGTH);
 
   if (checksumFor(plaintext) !== checksum) {
-    return { retired: true };
+    return null;
   }
 
   const version = plaintext[0];
@@ -148,7 +154,7 @@ export function decode(ciphertext: string): Result | { retired: true } {
   const routing = TOKEN_TO_ROUTING[routingToken];
 
   if (version !== "1" || !routing) {
-    return { retired: true };
+    return null;
   }
 
   const trunkTokens = plaintext.slice(2, 22).split("");
@@ -164,14 +170,17 @@ export function decode(ciphertext: string): Result | { retired: true } {
   for (let offset = 0; offset < trunkTokens.length; offset += 1) {
     const question = questionsById[offset + 1];
     const token = trunkTokens[offset];
-    if (!validateSerializedAnswer(question, token, false)) {
-      return { retired: true };
+    if (!validateSerializedAnswer(question, token, allowIncompleteTrunk)) {
+      return null;
     }
     const answer = deserializeAnswerCell(question, token);
-    if (!answer) {
-      return { retired: true };
+    if (answer) {
+      rawAnswers.trunk[offset + 1] = answer;
+      continue;
     }
-    rawAnswers.trunk[offset + 1] = answer;
+    if (!allowIncompleteTrunk) {
+      return null;
+    }
   }
 
   for (let offset = 0; offset < branchTokens.length; offset += 1) {
@@ -180,17 +189,71 @@ export function decode(ciphertext: string): Result | { retired: true } {
     const token = branchTokens[offset];
     if (!branch) {
       if (token !== "-") {
-        return { retired: true };
+        return null;
       }
       continue;
     }
     if (!validateSerializedAnswer(branch, token, true)) {
-      return { retired: true };
+      return null;
     }
     const answer = deserializeAnswerCell(branch, token);
     if (answer) {
       rawAnswers.branches[branchId] = answer;
     }
+  }
+
+  return rawAnswers;
+}
+
+function currentCursorFor(
+  trunkAnswers: Record<number, AnswerCell>,
+  branchAnswers: Record<string, AnswerCell>,
+) {
+  const flow = buildQuizFlow({ trunkAnswers });
+  const activeIndex = flow.findIndex((step) =>
+    isQuestionStep(step) ? !trunkAnswers[step.question.id] : !branchAnswers[step.question.id],
+  );
+
+  return activeIndex >= 0 ? activeIndex : flow.length;
+}
+
+export function encodeQuizState(
+  runtime: Pick<QuizRuntime, "routing" | "trunkAnswers" | "branchAnswers">,
+) {
+  if (!runtime.routing) {
+    throw new Error("Routing must be selected before encoding quiz state.");
+  }
+
+  return encode({
+    version: 1,
+    routing: runtime.routing,
+    trunk: runtime.trunkAnswers,
+    branches: pruneBranchAnswers(runtime.trunkAnswers, runtime.branchAnswers),
+  });
+}
+
+export function decodeQuizState(ciphertext: string): QuizRuntime | null {
+  const rawAnswers = decodeRawAnswers(ciphertext, true);
+  if (!rawAnswers) {
+    return null;
+  }
+
+  const triggeredBranchIds = getTriggeredBranchIds(rawAnswers.trunk);
+  const branchAnswers = pruneBranchAnswers(rawAnswers.trunk, rawAnswers.branches);
+
+  return {
+    routing: rawAnswers.routing,
+    trunkAnswers: rawAnswers.trunk,
+    branchAnswers,
+    triggeredBranchIds,
+    cursor: currentCursorFor(rawAnswers.trunk, branchAnswers),
+  };
+}
+
+export function decode(ciphertext: string): Result | { retired: true } {
+  const rawAnswers = decodeRawAnswers(ciphertext, false);
+  if (!rawAnswers) {
+    return { retired: true };
   }
 
   try {

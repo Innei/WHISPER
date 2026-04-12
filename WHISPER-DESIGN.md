@@ -95,10 +95,10 @@ Face switching **follows the system** (`prefers-color-scheme`) and is not expose
 ### 3.1 Two families, no more
 
 ```
---font-prose   "Noto Serif SC Subset", "Source Han Serif SC",
+--font-prose   "Noto Serif SC", "Source Han Serif SC",
                "Songti SC", ui-serif, serif
 --font-mark    "Cormorant Garamond", "EB Garamond",
-               "Noto Serif SC Subset", ui-serif, serif
+               "Noto Serif SC", ui-serif, serif
 ```
 
 **`--font-prose`** is used for every Chinese character on the site: monologues, prompts, options, meta, footer. It is a serif. It must be a serif. Sans-serif Chinese (PingFang, Noto Sans SC, Inter) carries an application's voice; WHISPER needs a book's voice. Noto Serif SC is preferred over the system Songti SC because its punctuation rhythm — particularly its centered old-style full-width period `。` — pairs with the "period is heavier than comma" language rule in 设计文档 §7.1.1.
@@ -135,20 +135,19 @@ There is also no `--text-xl` (a 20–22px step between `base` and `2xl`). Its ab
 
 The prose line height of **1.85** is the single most load-bearing numeric decision in this document. It is visibly wider than the 1.5–1.6 that most webfonts recommend for CJK body copy. That extra 0.2–0.3 of vertical air is where the product's silence actually lives. If a reviewer complains that the result page feels "too loose," this is the line they will want to tighten, and it is the line that must not be tightened.
 
-### 3.4 Font loading — self-hosted, subsetted, `font-display: block`
+### 3.4 Font loading — self-hosted via npm packages
 
-The prose family is self-hosted. The full Noto Serif SC face is ~10 MB; WHISPER does not need it. The flow is:
+The prose and mark families are self-hosted through published npm packages. WHISPER treats `@fontsource/noto-serif-sc` and `@fontsource/cormorant-garamond` as the final font source, rather than generating project-local subsets at build time.
 
-1. A build-time script (`scripts/build-font-subset.ts`) reads every string file that ships to the client — `app/data/questions.ts`, the monologues file, the blocks file, the reincarnation dictionary, and `app/ui/strings.ts` — and emits a deduplicated character set to `build/chars.txt`. Expected size: ~1800–2400 unique CJK characters.
-2. `pyftsubset` produces `app/assets/fonts/noto-serif-sc-subset.woff2` from that character set plus a reserved Unicode range covering ASCII, CJK punctuation, and full-width ASCII (to absorb any character that slips in from future copy). Expected file size: ~280–360 KB across Regular and Medium weights.
-3. The subset is declared once in `tokens.css.ts` via `globalFontFace`, with `font-display: block`.
-4. A `<link rel="preload" as="font" crossorigin>` tag is injected by the root document so the subset starts loading in parallel with the HTML.
+The flow is:
 
-Why `block` rather than the usual `swap`. `swap` renders immediately in the system fallback and then flips to the webfont once it arrives. For most products this is fine. For WHISPER it is destructive: the first impression is supposed to be "this is a page of a book, quietly opening," and watching PingFang visibly flip into Noto Serif SC ~200ms after first paint is the exact opposite of that. `block` produces up to ~100 ms of invisible text before the webfont loads; the first-screen layout is designed around whitespace anyway, so the user does not perceive a delay — they perceive the page settling.
+1. `app/root.tsx` imports the package CSS for `Noto Serif SC` weights `400` and `500`, plus `Cormorant Garamond` weight `400`.
+2. Those package CSS files declare `@font-face` blocks with `unicode-range`, allowing the browser to fetch only the shards actually needed for the current page.
+3. `tokens.css.ts` references the package family names directly; no local `globalFontFace` declarations or manual preload tags are required.
 
-The fallback chain still needs to match metrics in case `block` times out after ~3 seconds on a slow connection. This is what `size-adjust`, `ascent-override`, and `descent-override` are for on the `@font-face` declaration, tuned so that Songti SC and Noto Serif SC share baseline and x-height within a pixel.
+This keeps deployment mechanically simple. There is no separate font build step, no generated binary assets in Git, and no extra font-source configuration in Vercel.
 
-The mark family (Cormorant Garamond) follows the same subsetting flow but needs only ~26 Latin letters plus a handful of punctuation, producing a woff2 under 20 KB.
+`font-display` follows the upstream package default (`swap`).
 
 ---
 
@@ -656,7 +655,7 @@ The low-contrast aesthetic is intentional for the default case but should not be
 
 ### 8.5 `prefers-reduced-data`
 
-Self-hosted font subsets are already small, but if the browser asks for reduced data WHISPER drops the mark family entirely and falls back to the prose family for the type code. The prose family is already loading, so no additional bytes are requested. This saves ~20 KB and is unlikely to be noticed.
+No special reduced-data branch is required for fonts. The upstream package CSS already shards files by `unicode-range`, so browsers naturally request fewer font assets when less text is needed. WHISPER therefore keeps one font-loading path for all users instead of introducing a second, reduced-data-specific font policy.
 
 ---
 

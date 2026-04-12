@@ -22,12 +22,13 @@ When documents disagree: `WHISPER.md` is intent, `WHISPER-DEV.md` is implementat
 
 ```bash
 pnpm dev          # dev server at localhost:5173
-pnpm build        # production build (react-router build)
+pnpm build        # production build; also bundles font assets from npm deps
 pnpm typecheck    # react-router typegen && tsc
 pnpm start        # serve production build
 ```
 
 No test runner or linter is configured.
+Fonts are loaded from `@fontsource/noto-serif-sc` and `@fontsource/cormorant-garamond` in `app/root.tsx`; there is no separate `build:fonts` pipeline.
 
 ## Tech Stack
 

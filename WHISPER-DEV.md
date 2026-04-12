@@ -43,7 +43,8 @@ WHISPER 一共三条路由,渲染方式故意分两档:
 // app/stores/useQuizStore.ts
 //   - 答题进行时的当前状态:routing、已作答的 answers、已触发的分支 id 列表、游标
 //   - 只在 /quiz 页面里被读写,进入 /result 时 consume 一次然后 reset
-//   - 不 persist —— 刷新或退出就归零,对应设计文档 §6.5.1"中途退出不写"
+//   - 不写 localStorage —— 中间态只镜像到 /quiz 的 query,用于刷新恢复
+//   - 关闭标签或主动回到首页时不额外存档,仍符合设计文档 §6.5.1 的"中途退出不写"
 
 interface QuizState {
   routing: Routing | null;              // 前置题答完之前是 null
@@ -84,7 +85,7 @@ interface PriorState {
 
 **store 之间不互相 import**。如果某个组件需要组合两个 store 的状态,在**组件层**同时调用两个 hook,不要做 store → store 的引用。这条规则避免循环依赖,也让每个 store 都能单独 unit-test。
 
-**持久化的边界要守住**。只有 `useThemeStore` 和 `usePriorStore` 走 `persist` 中间件,`useQuizStore` 绝对不持久化——答题过程里的中间状态如果被写进 localStorage,刷新重开会进入一个心理上"很奇怪"的状态:用户以为自己开始了新测试,但题号从一半开始。设计文档 §6.5.1 "中途退出不写"的规则就是冲这个来的。
+**持久化的边界要守住**。只有 `useThemeStore` 和 `usePriorStore` 走 `persist` 中间件,`useQuizStore` 绝对不落 localStorage。答题过程里的中间状态只允许镜像到 `/quiz?state=...` 这一段 URL query:它服务于**刷新恢复**,但不形成额外的浏览器本地档案,也不会污染结果页的 prior 机制。设计文档 §6.5.1 里"中途退出不写"针对的是**存档层**,不是这种可随页面地址一起消失的瞬时恢复态。
 
 `persist` 中间件使用要点:
 
@@ -441,6 +442,28 @@ WHISPER 不引 Stylelint——vanilla-extract 的 `*.css.ts` 不是传统 CSS �
 
 这几条加起来可以让 DESIGN 文档里的大部分禁令在 PR 阶段就被拦住,不依赖 code review。
 
+#### 1.5.6 字体资源策略
+
+字体不走自定义 subset 脚本。**npm 包本身就是最终字体源**:
+
+| 包 | 用途 |
+| --- | --- |
+| `@fontsource/noto-serif-sc` | prose 家族,使用 `400` / `500` |
+| `@fontsource/cormorant-garamond` | mark 家族,使用 `400` |
+
+实现方式:
+
+1. 在 `app/root.tsx` 里直接 import 对应包的 CSS 文件。
+2. 让 Vite 按普通静态资源规则把这些包内的 `woff` / `woff2` 一起打进产物。
+3. `tokens.css.ts` 只保留字体 family 名称,不再自己声明 `@font-face`。
+
+这样做的结果是:
+
+- 没有 `build:fonts`
+- 没有字体源环境变量
+- 没有生成态二进制文件写入仓库
+- Vercel 只执行普通 `pnpm build`
+
 ### 1.6 资源打包
 
 头图资源(设计文档 §6.1 的竖版插画/照片,共 32 张)用 Vite 的 `import.meta.glob` 一次性收齐:
@@ -552,7 +575,7 @@ type AnswerCell =
   | { kind: 'drift' };                       // 晃
 
 // useQuizStore 持有的答题中间态;进入 /result 时 consume 一次然后 reset
-// 不持久化(见 §1.3 持久化边界)
+// 不写 localStorage;可编码到 /quiz query 里做刷新恢复(见 §1.3 持久化边界)
 interface QuizRuntime {
   routing: Routing | null;
   trunkAnswers: Record<number, AnswerCell>;     // key = Question.id
@@ -887,7 +910,7 @@ export const usePriorStore = create<PriorState>()(
 | 时机 | 动作 |
 | ---- | ---- |
 | 用户完整走完一次测试并**看到结果页** | `usePriorStore.getState().savePrior(currentCiphertext)` |
-| 中途退出 / 刷新 | 不写(`useQuizStore` 不持久化,没有中间态被误写) |
+| 中途退出 / 刷新 | 不写 prior;答题页仅通过 `/quiz?state=...` 恢复当前中间态 |
 | 进入结果页时 | `usePriorStore((s) => s.prior)` 订阅读出,传给 `resolvePrior()` 解码 |
 | 用户点"清空历史" | `usePriorStore.getState().clearPrior()` |
 

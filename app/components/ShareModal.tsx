@@ -82,21 +82,32 @@ async function buildSharePreview({
     throw new Error("canvas-context-unavailable");
   }
 
+  if ("fonts" in document) {
+    await Promise.allSettled([
+      document.fonts.load('400 72px "Cormorant Garamond"'),
+      document.fonts.load('400 36px "Noto Serif SC"'),
+      document.fonts.load('400 22px "Noto Serif SC"'),
+    ]);
+  }
+
   context.fillStyle = palette.paper;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
 
   context.fillStyle = palette.ink100;
-  context.font = '72px "Cormorant Garamond", "EB Garamond", serif';
+  context.font =
+    '72px "Cormorant Garamond", "EB Garamond", serif';
   context.fillText(typeCode, 540, 180);
 
   context.fillStyle = palette.ink80;
-  context.font = '36px "Noto Serif SC", "Source Han Serif SC", serif';
+  context.font =
+    '36px "Noto Serif SC", "Source Han Serif SC", serif';
   context.fillText(typeName, 540, 260);
 
   context.fillStyle = palette.ink60;
-  context.font = 'italic 28px "Noto Serif SC", "Source Han Serif SC", serif';
+  context.font =
+    'italic 28px "Noto Serif SC", "Source Han Serif SC", serif';
   const hookLines = wrapText(context, hookLine, 640);
   hookLines.forEach((line, index) => {
     context.fillText(line, 540, 340 + index * 42);
@@ -142,7 +153,8 @@ async function buildSharePreview({
   }
 
   context.fillStyle = palette.ink60;
-  context.font = '22px "Noto Serif SC", "Source Han Serif SC", serif';
+  context.font =
+    '22px "Noto Serif SC", "Source Han Serif SC", serif';
   context.fillText("晚风集", 540, 900);
 
   return canvas.toDataURL("image/png");
