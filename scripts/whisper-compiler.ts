@@ -44,7 +44,7 @@ function readSection(lines: string[], startIndex: number) {
 
   while (index < lines.length) {
     const line = lines[index];
-    if (line.startsWith("### ") || line.startsWith("## ")) {
+    if (line.startsWith("### ") || line.startsWith("## ") || line.trim() === "---") {
       break;
     }
     parts.push(line);

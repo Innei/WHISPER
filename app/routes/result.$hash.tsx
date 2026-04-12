@@ -297,6 +297,7 @@ export default function ResultRoute() {
         typeCode={decoded.code}
         hookLine={personality.excerpt}
         dimensionScores={decoded.dimensions}
+        portraitUrl={portrait}
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
       />

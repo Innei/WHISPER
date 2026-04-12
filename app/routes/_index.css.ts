@@ -106,3 +106,40 @@ export const historyCode = style({
 });
 
 export const historyName = style({});
+
+/* ── Footer ── */
+
+export const footer = style({
+  marginTop: vars.space.s16,
+  textAlign: "center",
+  display: "grid",
+  gap: vars.space.s2,
+});
+
+export const footerLine = style({
+  color: vars.color.ink60,
+  fontSize: vars.text.xs,
+  lineHeight: vars.lineHeight.normal,
+});
+
+export const footerLink = style({
+  color: vars.color.ink100,
+  textDecoration: "underline",
+  textUnderlineOffset: "2px",
+  selectors: {
+    "&:hover": {
+      color: vars.color.ink80,
+    },
+  },
+});
+
+export const githubLink = style({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: vars.space.s1,
+});
+
+export const githubIcon = style({
+  width: "12px",
+  height: "12px",
+});

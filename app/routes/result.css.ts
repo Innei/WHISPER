@@ -197,7 +197,20 @@ export const reincarnation = style({
 
 export const historySection = style({
   marginTop: vars.space.s12,
+  paddingTop: vars.space.s6,
   textAlign: "center",
+  position: "relative",
+});
+
+globalStyle(`${historySection}::before`, {
+  content: '""',
+  position: "absolute",
+  top: 0,
+  left: "20%",
+  right: "20%",
+  height: "1px",
+  background: `linear-gradient(90deg, transparent, ${vars.color.ink40} 30%, ${vars.color.ink40} 50%, transparent 70%, ${vars.color.ink40} 85%, transparent)`,
+  opacity: 0.5,
 });
 
 export const historyTitle = style({

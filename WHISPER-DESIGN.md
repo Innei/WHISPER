@@ -339,29 +339,35 @@ The user flow is: tap share → modal opens → canvas renders → user sees the
 
 ### 8.2 Card elements and layout
 
-Canvas size: **1080 × 1080px** (square, optimized for WeChat Moments and Xiaohongshu). Background: `--paper` (`#F5F2EC` day / `#14120E` night — read from the active face at generation time).
+Canvas size: **810 × 1080px** (3:4 portrait, optimized for WeChat Moments, Xiaohongshu, and Instagram). Background: `--paper` (`#F5F2EC` day / `#14120E` night — read from the active face at generation time).
 
 Element layout from top, all horizontally centered:
 
 ```
-[top margin: 120px]
+[top margin: 80px]
+PORTRAIT           square, ~200×200px, loaded from the same webp as the result page
+[gap: 40px]
 TYPE CODE          Cormorant Garamond, 72px, --ink-100, letter-spacing 0.1em
 TYPE NAME          Noto Serif SC, 36px, --ink-80
-[gap: 80px]
-HOOK LINE          Noto Serif SC, 28px, --ink-60, italic, max-width 640px, centered
-[gap: 96px]
-INK LINES          redrawn on canvas, centered, track width 320px
-[gap: 96px]
+[gap: 32px]
+HOOK LINE          Noto Serif SC, 28px, --ink-60, italic, max-width 560px, centered
+[gap: 48px]
+INK LINES          redrawn on canvas, centered, track width 280px, with dimension labels
+                   Labels: 18px Noto Serif SC, --ink-40, positioned at track ends
+                   Order: 光/影, 近/远, 动/静, 温/冷
+[gap: 48px]
 QR CODE            160×160px, --ink-100 on --paper, no border
 COLOPHON           Noto Serif SC, 22px, --ink-60, "晚风集" centered below QR
-[bottom margin: 120px]
+[bottom margin: 80px]
 ```
 
 Font rendering on canvas uses the same loaded webfont faces (already in memory from the page). No additional font requests are made at card generation time.
 
 ### 8.3 Ink lines on canvas
 
-The four ink lines are redrawn natively on canvas — not screenshotted from the SVG. The geometry follows §8.4 (same formula, same track width scaled to 320px for the larger canvas). Line weight is scaled proportionally: `--line-weight-hi` maps to `4px` and `--line-weight-lo` to `1.5px` at this canvas size. Lines are centered horizontally within their track. All four tracks are stacked vertically with `24px` between them, same center-aligned arrangement as the result page.
+The four ink lines are redrawn natively on canvas — not screenshotted from the SVG. The geometry follows §8.4 (same formula, same track width scaled to 280px for the 810-wide canvas). Line weight is scaled proportionally: `--line-weight-hi` maps to `4px` and `--line-weight-lo` to `1.5px` at this canvas size. Lines are centered horizontally within their track. All four tracks are stacked vertically with `24px` between them, same center-aligned arrangement as the result page.
+
+Each ink line now carries dimension labels at both ends of the track: the left label is the positive pole (光 / 近 / 动 / 温) and the right label is the negative pole (影 / 远 / 静 / 冷). Labels are `18px` Noto Serif SC in `--ink-40`. This applies **only to the share card** — the result page ink lines remain unlabelled per §6.4.
 
 ### 8.4 QR code
 
@@ -369,7 +375,7 @@ Generated client-side using a QR library (e.g. `qrcode` npm package). The encode
 
 ### 8.5 What is not on the card
 
-The monologue is not on the card. The three block cards are not on the card. The user's answer pattern is not on the card. The card is a door, not a room — its only job is to make someone want to open the link.
+The monologue is not on the card. The three block cards are not on the card. The user's answer pattern is not on the card. The card is a door, not a room — its only job is to make someone want to open the link. The portrait image **is** on the card — it is the visual anchor that makes the card recognizable as a thumbnail.
 
 ---
 
@@ -412,15 +418,21 @@ The ghost track (full track width at `--line-weight-lo` in `--ink-20`) is always
 
 ### 10.1 Trigger and structure
 
-The share modal is opened by a single share action on the result page — a plain text link (`分享`, `--text-sm --ink-60`) placed below the conditional blocks, separated by `--space-8`. There is no icon, no button chrome. Tapping it opens the modal instantaneously (snap, no spring entrance).
+The share modal is opened by a single share action on the result page — a plain text link (`分享`, `--text-sm --ink-60`) placed below the conditional blocks, separated by `--space-8`. There is no icon, no button chrome.
 
-The modal consists of two layers: a backdrop and a content panel.
+The modal consists of two layers: a backdrop and a content panel. On desktop (≥640px) the panel is centered in the viewport. On mobile (<640px) the panel slides up from the bottom as a bottom sheet with a drag handle and `12px` top border-radius.
 
-**Backdrop:** `--ink-20` at `0.6` opacity, covering the full viewport. Tapping the backdrop closes the modal.
+**Backdrop:** `--ink-20` at `0.6` opacity, covering the full viewport. Tapping the backdrop closes the modal. Enters with `opacity 0→0.6, 200ms ease-out`; exits with the reverse.
 
-**Content panel:** centered, `--paper` background, `--page-padding-x` horizontal padding, `--space-8` vertical padding. Contains the card preview image (generated canvas, displayed as `<img>`), a download button, a copy-link button, and a close glyph (`×`) in the top-right corner at `--text-sm --ink-60`. Both the backdrop tap and the `×` close the modal.
+**Content panel (desktop):** centered, `--paper` background, `--page-padding-x` horizontal padding, `--space-8` vertical padding. Enters with `opacity 0→1, 200ms ease-out`; exits with the reverse. Max-width `420px`.
+
+**Content panel (mobile):** anchored to viewport bottom, full width, `--paper` background, same padding. A `36×4px` drag handle (`--ink-20`, `2px` border-radius) at top center. Enters with `translateY(100%)→0, 280ms ease-out`; exits with the reverse.
+
+Contains the card preview image (generated canvas, displayed as `<img>`), a download button, a copy-link button, and a close glyph (`×`) in the top-right corner at `--text-sm --ink-60`. Both the backdrop tap and the `×` close the modal.
 
 The `×` is the only close affordance with a visible label. Its hit target is `44×44pt` via padding. There is no "close" text label alongside it — the `×` is sufficient and adding a label would make it read as a button, which it is not.
+
+**Loading state:** While the canvas is generating, the card preview area shows a pulsing placeholder (portrait-sized block + two text-width blocks, all `--ink-20`, `opacity` pulsing between 0.4 and 0.8 over 1.8s ease-in-out infinite). The action buttons are present but visually muted (`opacity: 0.35`) and non-interactive until generation completes.
 
 ### 10.2 Actions
 
@@ -428,11 +440,11 @@ The `×` is the only close affordance with a visible label. Its hit target is `4
 
 **Copy link:** copies the share URL (`/result?c=<ciphertext>`) to the clipboard. Label changes from `复制链接` to `已复制` for 1500ms then reverts. This is the only place in the product where a label changes state — the revert is instantaneous (snap), not animated.
 
-Both actions are plain text, left-aligned, separated by `--space-4`. Neither has button chrome.
+Both actions are plain text, **center-aligned, laid out horizontally** with `--space-6` gap between them. Neither has button chrome.
 
-### 10.3 Backdrop and snap rule
+### 10.3 Modal animation
 
-The backdrop appears and disappears instantaneously — no fade in, no fade out. This is consistent with the snap rule (§13.1): the backdrop is an interaction state change, not a content entrance. The content panel inside the modal also appears and disappears instantaneously.
+The modal entrance and exit use minimal, non-decorative transitions — opacity fades for backdrop and desktop panel, a bottom-edge slide for mobile. Durations are 200–280ms with `ease-out`. These are functional transitions that orient the user, not decorative motion. The animations are suppressed entirely under `prefers-reduced-motion: reduce`.
 
 ---
 
@@ -480,7 +492,7 @@ The threshold for showing a sentence is: *would the user notice something is mis
 
 **`ReincarnationNote`** — the single line of copy connecting the previous result to the current one. `--text-sm --ink-60`, italic, preceded by a dashed hairline and `--space-12` of air.
 
-**`ShareModal`** — the share card modal (§10). API: `{ ciphertext, typeName, typeCode, hookLine, dimensionScores, isOpen, onClose }`. Internally manages canvas generation, download, and copy-link state. The modal backdrop and content panel are both part of this component; nothing outside it knows about the modal's open/closed state except the result page that owns `isOpen`.
+**`ShareModal`** — the share card modal (§10). API: `{ ciphertext, typeName, typeCode, hookLine, dimensionScores, portraitUrl, isOpen, onClose }`. Internally manages canvas generation, download, and copy-link state. The modal backdrop and content panel are both part of this component; nothing outside it knows about the modal's open/closed state except the result page that owns `isOpen`.
 
 **`QRCode`** — client-side QR code generator, used exclusively inside `ShareModal`. API: `{ url, size, foreground, background }`. Renders to an offscreen canvas and exposes the image data to the parent. No visible output of its own — it is a data primitive, not a UI primitive.
 

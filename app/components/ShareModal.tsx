@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 
 import type { InkDimensions } from "~/lib/logic/ink";
 import { inkValues, strokeLength, strokeStart } from "~/lib/logic/ink";
 import * as styles from "./ShareModal.css";
+
+const DIMENSION_LABELS: [string, string][] = [
+  ["光", "影"],
+  ["近", "远"],
+  ["动", "静"],
+  ["温", "冷"],
+];
+
+const CLOSE_DURATION = 280;
 
 function currentPalette() {
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -13,6 +22,7 @@ function currentPalette() {
         ink100: "#E8E2D4",
         ink80: "#C9C2B2",
         ink60: "#8E8776",
+        ink40: "#5E584D",
         ink20: "#2E2B24",
       }
     : {
@@ -20,6 +30,7 @@ function currentPalette() {
         ink100: "#1A1714",
         ink80: "#3A342C",
         ink60: "#6E665A",
+        ink40: "#A59C8E",
         ink20: "#D5CEC0",
       };
 }
@@ -29,6 +40,7 @@ function loadImage(src: string) {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error("image-load-failed"));
+    image.crossOrigin = "anonymous";
     image.src = src;
   });
 }
@@ -65,20 +77,24 @@ async function buildSharePreview({
   typeName,
   hookLine,
   dimensions,
+  portraitUrl,
 }: {
   shareUrl: string;
   typeCode: string;
   typeName: string;
   hookLine: string;
   dimensions: InkDimensions;
+  portraitUrl: string | undefined;
 }) {
   const palette = currentPalette();
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1080;
-  const context = canvas.getContext("2d");
+  const W = 810;
+  const H = 1080;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
 
-  if (!context) {
+  if (!ctx) {
     throw new Error("canvas-context-unavailable");
   }
 
@@ -86,56 +102,95 @@ async function buildSharePreview({
     await Promise.allSettled([
       document.fonts.load('400 72px "Cormorant Garamond"'),
       document.fonts.load('400 36px "Noto Serif SC"'),
+      document.fonts.load('400 28px "Noto Serif SC"'),
       document.fonts.load('400 22px "Noto Serif SC"'),
+      document.fonts.load('400 18px "Noto Serif SC"'),
     ]);
   }
 
-  context.fillStyle = palette.paper;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.textAlign = "center";
-  context.textBaseline = "alphabetic";
+  const cx = W / 2;
 
-  context.fillStyle = palette.ink100;
-  context.font =
-    '72px "Cormorant Garamond", "EB Garamond", serif';
-  context.fillText(typeCode, 540, 180);
+  ctx.fillStyle = palette.paper;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
 
-  context.fillStyle = palette.ink80;
-  context.font =
-    '36px "Noto Serif SC", "Source Han Serif SC", serif';
-  context.fillText(typeName, 540, 260);
+  let y = 80;
 
-  context.fillStyle = palette.ink60;
-  context.font =
-    'italic 28px "Noto Serif SC", "Source Han Serif SC", serif';
-  const hookLines = wrapText(context, hookLine, 640);
+  // Portrait
+  const portraitSize = 200;
+  if (portraitUrl) {
+    try {
+      const img = await loadImage(portraitUrl);
+      ctx.drawImage(img, cx - portraitSize / 2, y, portraitSize, portraitSize);
+    } catch {
+      ctx.fillStyle = palette.ink20;
+      ctx.fillRect(cx - portraitSize / 2, y, portraitSize, portraitSize);
+    }
+  } else {
+    ctx.fillStyle = palette.ink20;
+    ctx.fillRect(cx - portraitSize / 2, y, portraitSize, portraitSize);
+  }
+  y += portraitSize + 40;
+
+  // Type code
+  ctx.fillStyle = palette.ink100;
+  ctx.font = '72px "Cormorant Garamond", "EB Garamond", serif';
+  ctx.fillText(typeCode, cx, y + 60);
+  y += 72;
+
+  // Type name
+  ctx.fillStyle = palette.ink80;
+  ctx.font = '36px "Noto Serif SC", "Source Han Serif SC", serif';
+  ctx.fillText(typeName, cx, y + 36);
+  y += 48 + 32;
+
+  // Hook line
+  ctx.fillStyle = palette.ink60;
+  ctx.font = 'italic 28px "Noto Serif SC", "Source Han Serif SC", serif';
+  const hookLines = wrapText(ctx, hookLine, 560);
   hookLines.forEach((line, index) => {
-    context.fillText(line, 540, 340 + index * 42);
+    ctx.fillText(line, cx, y + index * 42);
   });
+  y += hookLines.length * 42 + 48;
 
-  const trackWidth = 320;
-  const centerX = 540;
-  const firstY = 500;
+  // Ink lines with dimension labels
+  const trackWidth = 280;
+  const labelFont = '18px "Noto Serif SC", "Source Han Serif SC", serif';
   inkValues(dimensions).forEach((score, index) => {
-    const y = firstY + index * 24;
-    context.strokeStyle = palette.ink20;
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.moveTo(centerX - trackWidth / 2, y);
-    context.lineTo(centerX + trackWidth / 2, y);
-    context.stroke();
+    const lineY = y + index * 36;
 
-    context.strokeStyle = palette.ink100;
-    context.lineWidth = 4;
-    context.beginPath();
-    context.moveTo(centerX - trackWidth / 2 + strokeStart(score, trackWidth), y);
-    context.lineTo(
-      centerX - trackWidth / 2 + strokeStart(score, trackWidth) + strokeLength(score, trackWidth),
-      y,
+    // Labels
+    ctx.fillStyle = palette.ink40;
+    ctx.font = labelFont;
+    ctx.textAlign = "right";
+    ctx.fillText(DIMENSION_LABELS[index][0], cx - trackWidth / 2 - 16, lineY + 6);
+    ctx.textAlign = "left";
+    ctx.fillText(DIMENSION_LABELS[index][1], cx + trackWidth / 2 + 16, lineY + 6);
+    ctx.textAlign = "center";
+
+    // Ghost track
+    ctx.strokeStyle = palette.ink20;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - trackWidth / 2, lineY);
+    ctx.lineTo(cx + trackWidth / 2, lineY);
+    ctx.stroke();
+
+    // Stroke
+    ctx.strokeStyle = palette.ink100;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - trackWidth / 2 + strokeStart(score, trackWidth), lineY);
+    ctx.lineTo(
+      cx - trackWidth / 2 + strokeStart(score, trackWidth) + strokeLength(score, trackWidth),
+      lineY,
     );
-    context.stroke();
+    ctx.stroke();
   });
+  y += 3 * 36 + 48;
 
+  // QR code
   try {
     const qrDataUrl = await QRCode.toDataURL(shareUrl, {
       width: 160,
@@ -146,16 +201,17 @@ async function buildSharePreview({
       },
     });
     const qrImage = await loadImage(qrDataUrl);
-    context.drawImage(qrImage, 460, 680, 160, 160);
+    ctx.drawImage(qrImage, cx - 80, y, 160, 160);
   } catch {
-    context.fillStyle = palette.paper;
-    context.fillRect(460, 680, 160, 160);
+    ctx.fillStyle = palette.paper;
+    ctx.fillRect(cx - 80, y, 160, 160);
   }
+  y += 160 + 16;
 
-  context.fillStyle = palette.ink60;
-  context.font =
-    '22px "Noto Serif SC", "Source Han Serif SC", serif';
-  context.fillText("晚风集", 540, 900);
+  // Colophon
+  ctx.fillStyle = palette.ink60;
+  ctx.font = '22px "Noto Serif SC", "Source Han Serif SC", serif';
+  ctx.fillText("晚风集", cx, y + 22);
 
   return canvas.toDataURL("image/png");
 }
@@ -166,6 +222,7 @@ export function ShareModal({
   typeCode,
   hookLine,
   dimensionScores,
+  portraitUrl,
   isOpen,
   onClose,
 }: {
@@ -174,12 +231,16 @@ export function ShareModal({
   typeCode: string;
   hookLine: string;
   dimensionScores: InkDimensions;
+  portraitUrl: string | undefined;
   isOpen: boolean;
   onClose: () => void;
 }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const closingTimer = useRef<number>(0);
 
   const shareUrl = useMemo(
     () => `${window.location.origin}/result/${ciphertext}`,
@@ -187,7 +248,14 @@ export function ShareModal({
   );
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setVisible(true);
+      setClosing(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !visible) {
       return;
     }
 
@@ -201,6 +269,7 @@ export function ShareModal({
       typeName,
       hookLine,
       dimensions: dimensionScores,
+      portraitUrl,
     })
       .then((result) => {
         if (!cancelled) {
@@ -216,7 +285,7 @@ export function ShareModal({
     return () => {
       cancelled = true;
     };
-  }, [dimensionScores, hookLine, isOpen, shareUrl, typeCode, typeName]);
+  }, [dimensionScores, hookLine, visible, isOpen, shareUrl, typeCode, typeName, portraitUrl]);
 
   useEffect(() => {
     if (!copied) {
@@ -226,9 +295,25 @@ export function ShareModal({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  if (!isOpen) {
+  const handleClose = useCallback(() => {
+    setClosing(true);
+    window.clearTimeout(closingTimer.current);
+    closingTimer.current = window.setTimeout(() => {
+      setClosing(false);
+      setVisible(false);
+      onClose();
+    }, CLOSE_DURATION);
+  }, [onClose]);
+
+  useEffect(() => {
+    return () => window.clearTimeout(closingTimer.current);
+  }, []);
+
+  if (!visible) {
     return null;
   }
+
+  const closingAttr = closing ? "" : undefined;
 
   return (
     <div className={styles.root} role="dialog" aria-modal="true" aria-label="分享结果">
@@ -236,11 +321,13 @@ export function ShareModal({
         type="button"
         className={styles.backdrop}
         aria-label="关闭分享弹层"
-        onClick={onClose}
+        onClick={handleClose}
+        data-closing={closingAttr}
       />
       <div className={styles.panelWrap}>
-        <div className={styles.panel}>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="关闭">
+        <div className={styles.panel} data-closing={closingAttr}>
+          <div className={styles.handle} />
+          <button type="button" className={styles.close} onClick={handleClose} aria-label="关闭">
             ×
           </button>
           {imageUrl ? (
@@ -248,14 +335,21 @@ export function ShareModal({
           ) : error ? (
             <p className={styles.error}>{error}</p>
           ) : (
-            <p className={styles.error}>正在整理分享卡。</p>
+            <div className={styles.loading}>
+              <div className={styles.loadingBlock} style={{ width: 64, height: 64, animationDelay: "0s" }} />
+              <div className={styles.loadingBlock} style={{ width: 100, height: 8, animationDelay: "0.2s" }} />
+              <div className={styles.loadingBlock} style={{ width: 72, height: 6, animationDelay: "0.4s" }} />
+              <p className={styles.loadingText}>正在整理分享卡…</p>
+            </div>
           )}
-          <div className={styles.actions}>
-            {imageUrl ? (
-              <a className={styles.action} href={imageUrl} download={`whisper-${ciphertext}.png`}>
-                保存图片
-              </a>
-            ) : null}
+          <div className={`${styles.actions}${imageUrl ? "" : ` ${styles.actionsDisabled}`}`}>
+            <a
+              className={styles.action}
+              href={imageUrl ?? undefined}
+              download={imageUrl ? `whisper-${ciphertext}.png` : undefined}
+            >
+              保存图片
+            </a>
             <button
               type="button"
               className={styles.action}
