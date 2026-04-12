@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 
 import type { InkDimensions } from "~/lib/logic/ink";
+import { track } from "~/lib/telemetry";
 import { inkValues, strokeLength, strokeStart } from "~/lib/logic/ink";
 import * as styles from "./ShareModal.css";
 
@@ -347,6 +348,7 @@ export function ShareModal({
               className={styles.action}
               href={imageUrl ?? undefined}
               download={imageUrl ? `whisper-${ciphertext}.png` : undefined}
+              onClick={() => track("share_save")}
             >
               保存图片
             </a>
@@ -356,6 +358,7 @@ export function ShareModal({
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(shareUrl);
+                  track("share_copy");
                   setCopied(true);
                 } catch {
                   setCopied(false);

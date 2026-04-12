@@ -1,0 +1,13 @@
+name = "whisper-telemetry"
+main = "src/index.ts"
+compatibility_date = "2025-04-12"
+account_id = "4d01e7a919eff82eb04333f27cb9da3b"
+
+routes = [
+  { pattern = "telemetry.afilmory.art", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "whisper-telemetry"
+database_id = "aeacdcf7-225b-438f-ae6d-2d068c3fe340"

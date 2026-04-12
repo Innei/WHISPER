@@ -16,6 +16,7 @@ import { springs } from "~/lib/motion";
 import { getPortrait } from "~/lib/portraits";
 import { buildMeta } from "~/lib/seo";
 import type { PriorRecord } from "~/lib/types";
+import { track } from "~/lib/telemetry";
 import { usePriorStore } from "~/stores/usePriorStore";
 import * as styles from "./result.css";
 
@@ -126,6 +127,10 @@ export default function ResultRoute() {
       return;
     }
     savePrior(decoded.ciphertext);
+    track("result_view", {
+      code: decoded.code,
+      isHidden: decoded.isHidden,
+    });
   }, [decoded, hash, savePrior]);
 
   if ("retired" in decoded) {
@@ -255,7 +260,7 @@ export default function ResultRoute() {
           animate={{ opacity: 1 }}
           transition={reduceMotion ? undefined : { duration: 0.4, ease: "easeOut", delay: 0.96 }}
         >
-          <button type="button" className={styles.action} onClick={() => setIsShareOpen(true)}>
+          <button type="button" className={styles.action} onClick={() => { track("share_open", { code: decoded.code }); setIsShareOpen(true); }}>
             分享
           </button>
         </m.div>

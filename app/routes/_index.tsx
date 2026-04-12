@@ -10,6 +10,7 @@ import { getPersonality } from "~/lib/logic/scoring";
 import { springs } from "~/lib/motion";
 import { buildMeta, HOME_DESCRIPTION } from "~/lib/seo";
 import type { PriorRecord } from "~/lib/types";
+import { track } from "~/lib/telemetry";
 import { usePriorStore } from "~/stores/usePriorStore";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./_index.css";
@@ -113,6 +114,7 @@ export default function Index() {
               key={option.key}
               label={option.label}
               onSelect={() => {
+                track("quiz_start", { routing: option.key });
                 setRouting(option.key);
                 navigate(
                   `/quiz?state=${encodeQuizState({

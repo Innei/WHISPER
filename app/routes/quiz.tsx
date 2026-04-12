@@ -17,6 +17,7 @@ import { springs } from "~/lib/motion";
 import { buildMeta } from "~/lib/seo";
 import { springScrollToElement } from "~/lib/springScroll";
 import { isBranchStep, isQuestionStep } from "~/lib/types";
+import { track } from "~/lib/telemetry";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./quiz.css";
 
@@ -120,6 +121,7 @@ export default function Quiz() {
     }
 
     const ciphertext = encode(buildRawAnswers(runtime));
+    track("quiz_complete", { routing: runtime.routing });
     navigate(`/result/${ciphertext}`, { replace: true });
   }, [currentStep, navigate, runtime]);
 
