@@ -15,6 +15,7 @@ import { buildTransitionLine, resolvePrior } from "~/lib/logic/transitions";
 import { springs } from "~/lib/motion";
 import { getPortrait } from "~/lib/portraits";
 import { buildMeta } from "~/lib/seo";
+import type { PriorRecord } from "~/lib/types";
 import { usePriorStore } from "~/stores/usePriorStore";
 import * as styles from "./result.css";
 
@@ -92,12 +93,28 @@ function BlockCard({
   );
 }
 
+function HistoryItem({ record }: { record: PriorRecord }) {
+  const decoded = useMemo(() => decode(record.ciphertext), [record.ciphertext]);
+  if ("retired" in decoded) return null;
+  const personality = getPersonality(decoded.code);
+  if (!personality) return null;
+  return (
+    <li className={styles.historyItem}>
+      <Link className={styles.historyLink} to={`/result/${record.ciphertext}`}>
+        <span className={styles.historyCode}>{decoded.code}</span>
+        <span className={styles.historyName}>{personality.name}</span>
+      </Link>
+    </li>
+  );
+}
+
 export default function ResultRoute() {
   const { hash } = useParams();
-  const priorRecord = usePriorStore((state) => state.prior);
+  const history = usePriorStore((state) => state.history);
   const savePrior = usePriorStore((state) => state.savePrior);
   const clearPrior = usePriorStore((state) => state.clearPrior);
-  const priorSnapshot = useRef(priorRecord);
+  const priorSnapshot = useRef(history[0] ?? null);
+  const otherHistory = history.filter((r) => r.ciphertext !== hash);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const reduceMotion = useReducedMotion();
 
@@ -243,11 +260,27 @@ export default function ResultRoute() {
           </button>
         </m.div>
 
+        {otherHistory.length > 0 ? (
+          <m.section
+            className={styles.historySection}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={reduceMotion ? undefined : { duration: 0.4, ease: "easeOut", delay: 1.04 }}
+          >
+            <p className={styles.historyTitle}>过往测试</p>
+            <ul className={styles.historyList}>
+              {otherHistory.map((record) => (
+                <HistoryItem key={record.ciphertext} record={record} />
+              ))}
+            </ul>
+          </m.section>
+        ) : null}
+
         <m.div
           className={styles.utilityWrap}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={reduceMotion ? undefined : { duration: 0.4, ease: "easeOut", delay: 1.04 }}
+          transition={reduceMotion ? undefined : { duration: 0.4, ease: "easeOut", delay: 1.12 }}
         >
           <Link className={styles.action} to="/">
             再测一次

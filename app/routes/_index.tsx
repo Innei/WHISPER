@@ -1,13 +1,16 @@
 import { m, useReducedMotion } from "motion/react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import type { Route } from "./+types/_index";
 import { OptionRow } from "~/components/OptionRow";
 import { PageFrame } from "~/components/PageFrame";
 import { routingOptions } from "virtual:whisper/data";
-import { encodeQuizState } from "~/lib/logic/codec";
+import { decode, encodeQuizState } from "~/lib/logic/codec";
+import { getPersonality } from "~/lib/logic/scoring";
 import { springs } from "~/lib/motion";
 import { buildMeta, HOME_DESCRIPTION } from "~/lib/seo";
+import type { PriorRecord } from "~/lib/types";
+import { usePriorStore } from "~/stores/usePriorStore";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./_index.css";
 
@@ -19,9 +22,25 @@ export function meta(_: Route.MetaArgs) {
   });
 }
 
+function HistoryItem({ record }: { record: PriorRecord }) {
+  const decoded = decode(record.ciphertext);
+  if ("retired" in decoded) return null;
+  const personality = getPersonality(decoded.code);
+  if (!personality) return null;
+  return (
+    <li className={styles.historyItem}>
+      <Link className={styles.historyLink} to={`/result/${record.ciphertext}`}>
+        <span className={styles.historyCode}>{decoded.code}</span>
+        <span className={styles.historyName}>{personality.name}</span>
+      </Link>
+    </li>
+  );
+}
+
 export default function Index() {
   const navigate = useNavigate();
   const setRouting = useQuizStore((state) => state.setRouting);
+  const history = usePriorStore((state) => state.history);
   const reduceMotion = useReducedMotion();
   const heroTimings = {
     pageDuration: 0.42,
@@ -107,6 +126,26 @@ export default function Index() {
           ))}
         </section>
       </m.section>
+
+      {history.length > 0 ? (
+        <m.section
+          className={styles.historySection}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={
+            reduceMotion
+              ? undefined
+              : { duration: 0.28, ease: "easeOut", delay: heroTimings.questionDelay + 0.2 }
+          }
+        >
+          <p className={styles.historyTitle}>过往测试</p>
+          <ul className={styles.historyList}>
+            {history.map((record) => (
+              <HistoryItem key={record.ciphertext} record={record} />
+            ))}
+          </ul>
+        </m.section>
+      ) : null}
     </PageFrame>
   );
 }
