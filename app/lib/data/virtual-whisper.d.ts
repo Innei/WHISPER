@@ -19,6 +19,7 @@ declare module "virtual:whisper/data" {
   export const exactTransitionLines: Partial<
     Record<`${TypeCode}->${TypeCode}`, string>
   >;
+  export const rationaleByStep: Record<string, Record<number, string>>;
 
   export function resolveQuestionContent(
     item: Question | Branch,

@@ -432,6 +432,58 @@ function parseTransitions(source: string) {
   return exact;
 }
 
+// ── Rationale parser ───────────────────────────────────────────────
+
+function parseRationale(source: string) {
+  const rationale = new Map<string, Map<number, string>>();
+  const lines = source.split(/\r?\n/);
+  let currentSection = "";
+  let inTable = false;
+
+  for (const line of lines) {
+    const sectionMatch = line.match(/^## (Q\d{2}|B\d{2}[a-z])\b/);
+    const subsectionMatch = line.match(/^### (B\d{2}[a-z])\b/);
+
+    if (sectionMatch) {
+      currentSection = sectionMatch[1];
+      inTable = false;
+      continue;
+    }
+    if (subsectionMatch) {
+      currentSection = subsectionMatch[1];
+      inTable = false;
+      continue;
+    }
+
+    if (line.startsWith("| # |") || line.startsWith("|---|")) {
+      inTable = true;
+      continue;
+    }
+
+    if (!inTable || !line.startsWith("|") || !currentSection) continue;
+
+    const cells = splitTableRow(line);
+    if (cells.length < 4) continue;
+
+    const optionIndex = Number(cells[0]) - 1;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0) continue;
+
+    const reason = cells[3].trim();
+    if (!reason) continue;
+
+    if (!rationale.has(currentSection)) {
+      rationale.set(currentSection, new Map());
+    }
+    rationale.get(currentSection)!.set(optionIndex, reason);
+  }
+
+  const result: Record<string, Record<number, string>> = {};
+  for (const [section, options] of rationale) {
+    result[section] = Object.fromEntries(options);
+  }
+  return result;
+}
+
 // ── Public API ──────────────────────────────────────────────────────
 
 export interface CompiledWhisperData {
@@ -443,6 +495,7 @@ export interface CompiledWhisperData {
   routingOptions: RoutingOption[];
   personalityByCode: Record<TypeCode, PersonalityContent>;
   exactTransitionLines: Partial<Record<`${TypeCode}->${TypeCode}`, string>>;
+  rationaleByStep: Record<string, Record<number, string>>;
 }
 
 export function compile(rootDir: string): CompiledWhisperData {
@@ -450,6 +503,7 @@ export function compile(rootDir: string): CompiledWhisperData {
   const monologuesSource = readFileSync(resolve(rootDir, "WHISPER-MONOLOGUES.md"), "utf-8");
   const blocksSource = readFileSync(resolve(rootDir, "WHISPER-BLOCKS.md"), "utf-8");
   const transitionsSource = readFileSync(resolve(rootDir, "WHISPER-TRANSITIONS.md"), "utf-8");
+  const rationaleSource = readFileSync(resolve(rootDir, "WHISPER-SCORING-RATIONALE.md"), "utf-8");
 
   // ── Questions ──
   const lines = questionsSource.split(/\r?\n/);
@@ -523,6 +577,7 @@ export function compile(rootDir: string): CompiledWhisperData {
     routingOptions,
     personalityByCode,
     exactTransitionLines,
+    rationaleByStep: parseRationale(rationaleSource),
   };
 
   // ── Cache to disk ──

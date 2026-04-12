@@ -15,6 +15,7 @@ function serializeToModule(data: CompiledWhisperData): string {
   lines.push(`export const routingOptions = ${JSON.stringify(data.routingOptions)};`);
   lines.push(`export const personalityByCode = ${JSON.stringify(data.personalityByCode)};`);
   lines.push(`export const exactTransitionLines = ${JSON.stringify(data.exactTransitionLines)};`);
+  lines.push(`export const rationaleByStep = ${JSON.stringify(data.rationaleByStep)};`);
 
   lines.push(`
 export function resolveQuestionContent(item, routing) {

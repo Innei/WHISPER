@@ -137,6 +137,19 @@ export interface Result {
   ciphertext: string;
 }
 
+export interface AnswerBreakdown {
+  stepId: string;
+  prompt: string;
+  answer: AnswerCell;
+  chosenLabel: string;
+  scores: Partial<Record<Dimension, number>>;
+  rationale: string;
+}
+
+export interface DetailedResult extends Result {
+  breakdown: AnswerBreakdown[];
+}
+
 export interface PriorRecord {
   ciphertext: string;
   savedAt: string;

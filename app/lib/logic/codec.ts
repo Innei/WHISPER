@@ -6,6 +6,7 @@ import {
 } from "~/lib/logic/branching";
 import type { AnswerCell, QuizRuntime, RawAnswers, Result, Routing } from "~/lib/types";
 import {
+  deriveDetailedResult,
   deserializeAnswerCell,
   deriveResult,
   validateSerializedAnswer,
@@ -375,6 +376,19 @@ export function decode(ciphertext: string): Result | { retired: true } {
 
   try {
     return deriveResult(rawAnswers, ciphertext);
+  } catch {
+    return { retired: true };
+  }
+}
+
+export function decodeDetailed(ciphertext: string): import("~/lib/types").DetailedResult | { retired: true } {
+  const rawAnswers = decodeRawAnswers(ciphertext, false);
+  if (!rawAnswers) {
+    return { retired: true };
+  }
+
+  try {
+    return deriveDetailedResult(rawAnswers, ciphertext);
   } catch {
     return { retired: true };
   }

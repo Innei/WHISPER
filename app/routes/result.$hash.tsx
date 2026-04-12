@@ -6,6 +6,7 @@ import type { Route } from "./+types/result.$hash";
 import { DeckleFilter } from "~/components/DeckleFilter";
 import { InkDots } from "~/components/InkDots";
 import { PageFrame } from "~/components/PageFrame";
+import { Portrait } from "~/components/Portrait";
 import { ShareModal } from "~/components/ShareModal";
 import { usePaperEntrance } from "~/hooks/usePaperEntrance";
 import { CARD_ENTRANCE } from "~/lib/paper-entrance";
@@ -47,29 +48,6 @@ export function meta({ params }: Route.MetaArgs) {
     pathname: `/result/${hash}`,
     robots: "noindex,nofollow",
   });
-}
-
-function PortraitSection({ portrait }: { portrait: string | undefined }) {
-  const ref = useRef<HTMLDivElement>(null);
-  usePaperEntrance(ref);
-
-  return (
-    <div ref={ref} className={styles.portraitWrap}>
-      <div className={styles.portraitOuter}>
-        {portrait ? (
-          <img
-            className={styles.portrait}
-            src={portrait}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-          />
-        ) : (
-          <div className={styles.portraitPlaceholder} aria-hidden="true" />
-        )}
-      </div>
-    </div>
-  );
 }
 
 function BlockCard({
@@ -170,7 +148,7 @@ export default function ResultRoute() {
         <InkDots code={decoded.code} />
 
         {/* Portrait — deckle edge, paper-entrance animation */}
-        <PortraitSection portrait={portrait} />
+        <Portrait src={portrait} />
 
         {/* Type code + name */}
         <m.header
@@ -287,6 +265,9 @@ export default function ResultRoute() {
           animate={{ opacity: 1 }}
           transition={reduceMotion ? undefined : { duration: 0.4, ease: "easeOut", delay: 1.12 }}
         >
+          <Link className={styles.action} to={`/result/${hash}/breakdown`}>
+            查看逐题解析
+          </Link>
           <Link className={styles.action} to="/">
             再测一次
           </Link>

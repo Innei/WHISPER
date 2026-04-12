@@ -46,6 +46,7 @@ export const vars = createGlobalTheme(":root", {
     prose: "36em",
     tight: "28em",
     pageMax: "680px",
+    pageWide: "800px",
     pagePaddingX: "clamp(20px, 6vw, 56px)",
   },
   radius: {

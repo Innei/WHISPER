@@ -20,7 +20,7 @@ globalStyle(`${page}::before`, {
 export const inner = style({
   position: "relative",
   zIndex: 1,
-  maxWidth: vars.measure.pageMax,
+  maxWidth: vars.measure.pageWide,
   margin: "0 auto",
   paddingTop: vars.space.s16,
   paddingBottom: vars.space.s16,
@@ -38,4 +38,8 @@ export const tight = style({
 
 export const wide = style({
   maxWidth: vars.measure.pageMax,
+});
+
+export const extraWide = style({
+  maxWidth: vars.measure.pageWide,
 });

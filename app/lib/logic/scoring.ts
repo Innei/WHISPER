@@ -1,7 +1,9 @@
-import { branchesById, branchSlotIds, personalityByCode, questions, questionsById } from "virtual:whisper/data";
+import { branchesById, branchSlotIds, personalityByCode, questions, questionsById, rationaleByStep, resolveQuestionContent } from "virtual:whisper/data";
 import type {
+  AnswerBreakdown,
   AnswerCell,
   Branch,
+  DetailedResult,
   Question,
   RawAnswers,
   Result,
@@ -143,6 +145,52 @@ export function answerIndexForSpecial(
   special: "see" | "skip" | "drift",
 ) {
   return item.options.findIndex((option) => option.kind === special);
+}
+
+export function deriveDetailedResult(rawAnswers: RawAnswers, ciphertext: string): DetailedResult {
+  const result = deriveResult(rawAnswers, ciphertext);
+  const breakdown: AnswerBreakdown[] = [];
+
+  for (const question of questions) {
+    const answer = rawAnswers.trunk[question.id];
+    if (!answer) continue;
+
+    const { prompt, options } = resolveQuestionContent(question, rawAnswers.routing);
+    const stepId = question.code;
+    const chosenLabel = labelFor(answer, options);
+    const scores = scoresFor(answer, options);
+    const rationale = rationaleByStep[stepId]?.[answer.kind === "score" || answer.kind === "see" ? answer.optionIndex : -1] ?? "";
+
+    breakdown.push({ stepId, prompt, answer, chosenLabel, scores, rationale });
+  }
+
+  for (const branchId of branchSlotIds) {
+    const answer = rawAnswers.branches[branchId];
+    if (!answer) continue;
+    const branch = branchesById[branchId];
+    if (!branch) continue;
+
+    const { prompt, options } = resolveQuestionContent(branch, rawAnswers.routing);
+    const stepId = branchId;
+    const chosenLabel = labelFor(answer, options);
+    const scores = scoresFor(answer, options);
+    const rationale = rationaleByStep[stepId]?.[answer.kind === "score" || answer.kind === "see" ? answer.optionIndex : -1] ?? "";
+
+    breakdown.push({ stepId, prompt, answer, chosenLabel, scores, rationale });
+  }
+
+  return { ...result, breakdown };
+}
+
+function labelFor(answer: AnswerCell, options: { label: string; kind: string }[]) {
+  if (answer.kind === "skip") return options.find((o) => o.kind === "skip")!.label;
+  if (answer.kind === "drift") return options.find((o) => o.kind === "drift")!.label;
+  return options[answer.optionIndex]!.label;
+}
+
+function scoresFor(answer: AnswerCell, options: { scores: Partial<Record<string, number>> }[]): Partial<Record<import("~/lib/types").Dimension, number>> {
+  if (answer.kind === "skip" || answer.kind === "drift") return {};
+  return (options[answer.optionIndex]?.scores ?? {}) as Partial<Record<import("~/lib/types").Dimension, number>>;
 }
 
 export function validateSerializedAnswer(
