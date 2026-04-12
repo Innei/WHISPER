@@ -29,9 +29,13 @@ export const QuestionBlock = forwardRef<
     options: Option[];
     answer?: AnswerCell;
     answered: boolean;
+    interactive?: boolean;
     onSelect: (option: Option, optionIndex: number) => void;
   }
->(function QuestionBlock({ prompt, options, answer, answered, onSelect }, ref) {
+>(function QuestionBlock(
+  { prompt, options, answer, answered, interactive = true, onSelect },
+  ref,
+) {
   const controls = useAnimationControls();
   const reduceMotion = useReducedMotion();
 
@@ -52,6 +56,7 @@ export const QuestionBlock = forwardRef<
               key={`${prompt}-${optionIndex}`}
               label={option.label}
               active={isSelected(answer, option, optionIndex)}
+              disabled={!interactive}
               onSelect={() => {
                 if (!reduceMotion && option.kind === "skip") {
                   void controls.start({

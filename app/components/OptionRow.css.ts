@@ -23,6 +23,10 @@ export const option = style({
       borderLeftColor: vars.color.ink100,
       color: vars.color.ink100,
     },
+    "&:disabled": {
+      cursor: "default",
+      opacity: 1,
+    },
     "&:focus-visible": {
       borderLeftColor: vars.color.ink100,
       outline: `2px solid ${vars.color.ink60}`,

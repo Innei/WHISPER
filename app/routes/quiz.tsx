@@ -6,8 +6,8 @@ import { PageFrame } from "~/components/PageFrame";
 import { QuestionBlock } from "~/components/QuestionBlock";
 import {
   answerCellFromOption,
+  buildQuizFlow,
   buildRawAnswers,
-  buildVisibleQuizFlow,
   isQuizComplete,
 } from "~/lib/logic/branching";
 import { encode } from "~/lib/logic/codec";
@@ -41,13 +41,15 @@ export default function Quiz() {
     [branchAnswers, cursor, routing, trunkAnswers, triggeredBranchIds],
   );
 
-  const flow = useMemo(() => buildVisibleQuizFlow(runtime), [runtime]);
-  const flowLengthRef = useRef(flow.length);
+  const flow = useMemo(() => buildQuizFlow(runtime), [runtime]);
+  const activeStepIdRef = useRef<string | null>(null);
   const stepRefs = useRef<Record<string, HTMLElement | null>>({});
   const activeIndex = flow.findIndex((step) =>
     isQuestionStep(step) ? !trunkAnswers[step.question.id] : !branchAnswers[step.question.id],
   );
   const currentStep = activeIndex >= 0 ? flow[activeIndex] : null;
+  const progressCurrent = currentStep?.ordinal ?? flow.length;
+  const progressTotal = flow.length;
 
   useEffect(() => {
     if (!routing) {
@@ -62,16 +64,17 @@ export default function Quiz() {
   }, [currentStep, navigate, routing, runtime]);
 
   useEffect(() => {
-    const previousLength = flowLengthRef.current;
-    flowLengthRef.current = flow.length;
-    if (flow.length <= previousLength || !currentStep) {
+    const previousStepId = activeStepIdRef.current;
+    const nextStepId = currentStep?.id ?? null;
+    activeStepIdRef.current = nextStepId;
+    if (!nextStepId || !previousStepId || previousStepId === nextStepId) {
       return;
     }
-    const element = stepRefs.current[currentStep.id];
+    const element = stepRefs.current[nextStepId];
     if (!element) {
       return;
     }
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [currentStep, flow]);
 
   if (!routing) {
@@ -95,9 +98,7 @@ export default function Quiz() {
 
   return (
     <PageFrame>
-      <p className={styles.progress}>
-        第 {Math.max(activeIndex + 1, flow.length)} 题 / 共 {flow.length} 题
-      </p>
+      <p className={styles.progress}>第 {progressCurrent} 题 / 共 {progressTotal} 题</p>
 
       <section className={styles.flow}>
         {flow.map((step, index) => {
@@ -115,6 +116,7 @@ export default function Quiz() {
               options={step.question.options}
               answer={stepAnswer}
               answered={answered}
+              interactive={index <= (activeIndex >= 0 ? activeIndex : flow.length)}
               onSelect={(option, optionIndex) => {
                 const cell = answerCellFromOption(option, optionIndex);
                 if (isQuestionStep(step)) {

@@ -5,11 +5,13 @@ export function OptionRow({
   meta,
   onSelect,
   active = false,
+  disabled = false,
 }: {
   label: string;
   meta?: string;
   onSelect: () => void;
   active?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -17,6 +19,7 @@ export function OptionRow({
       className={styles.option}
       data-active={active}
       aria-pressed={active}
+      disabled={disabled}
       onClick={onSelect}
     >
       <span>{label}</span>
