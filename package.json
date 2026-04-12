@@ -12,6 +12,7 @@
     "@react-router/node": "7.14.0",
     "@react-router/serve": "7.14.0",
     "@vanilla-extract/css": "^1.20.1",
+    "@vercel/react-router": "^1.2.6",
     "isbot": "^5.1.36",
     "motion": "^12.38.0",
     "qrcode": "^1.5.4",
