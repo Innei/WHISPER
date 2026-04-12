@@ -38,13 +38,14 @@ export const QuestionBlock = forwardRef<
 ) {
   const controls = useAnimationControls();
   const reduceMotion = useReducedMotion();
+  const targetOpacity = answered ? 0.4 : 1;
 
   return (
     <motion.section
       ref={ref}
-      className={`${styles.question} ${answered ? styles.answered : ""}`.trim()}
+      className={styles.question}
       initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-      animate={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 }}
+      animate={reduceMotion ? { opacity: targetOpacity, y: 0 } : { opacity: targetOpacity, y: 0 }}
       transition={reduceMotion ? undefined : springs.enter}
       style={{ y: 0 }}
     >

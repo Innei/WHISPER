@@ -7,10 +7,6 @@ export const question = style({
   transitionProperty: "none",
 });
 
-export const answered = style({
-  opacity: 0.4,
-});
-
 export const prompt = style({
   color: vars.color.ink80,
   fontSize: vars.text.base,
