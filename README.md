@@ -114,3 +114,21 @@
 | `WHISPER-MONOLOGUES.md` | 人格独白正文 |
 | `WHISPER-BLOCKS.md` | 人格板块文案 |
 | `WHISPER-TRANSITIONS.md` | 测验过渡文案 |
+
+---
+
+## License
+
+© Innei, Released under the MIT License.
+
+> [Personal Website](https://innei.in/) · GitHub [@Innei](https://github.com/innei/)
+
+---
+
+## 关于本项目的创作方式
+
+**AI 创作声明**：本项目的文案、视觉设计与代码在创作过程中广泛使用了人工智能辅助工具进行生成与迭代。
+
+这是一个**完全由文档驱动**的项目。你只需将仓库中的 `WHISPER.md`、`WHISPER-DESIGN.md`、`WHISPER-DEV.md`、`WHISPER-QUESTIONS.md`、`WHISPER-MONOLOGUES.md`、`WHISPER-BLOCKS.md`、`WHISPER-TRANSITIONS.md` 等文档交给任意 AI，说一句「根据相关文档开始实现」，它就能在 one-shot 中重建出整个项目。
+
+所有的文档产出，都是作者与 Claude 经过数十次对话演变而来的 co-work 成果。
