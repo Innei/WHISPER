@@ -1,5 +1,4 @@
-import { branchesById, branchSlotIds, questions, questionsById } from "~/lib/data/questions";
-import { personalityByCode } from "~/lib/data/personalities";
+import { branchesById, branchSlotIds, personalityByCode, questions, questionsById } from "virtual:whisper/data";
 import type {
   AnswerCell,
   Branch,

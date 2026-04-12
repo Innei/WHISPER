@@ -1,4 +1,4 @@
-import { branchSlotIds, branchesById, questionsById } from "~/lib/data/questions";
+import { branchSlotIds, branchesById, questionsById } from "virtual:whisper/data";
 import {
   buildQuizFlow,
   getTriggeredBranchIds,

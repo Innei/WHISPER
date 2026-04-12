@@ -1,4 +1,4 @@
-import { exactTransitionLines } from "~/lib/data/transitions";
+import { exactTransitionLines } from "virtual:whisper/data";
 import { getPersonality } from "~/lib/logic/scoring";
 import type { PriorRecord, Result } from "~/lib/types";
 import { familyOfVisible, visibleOf } from "~/lib/types";

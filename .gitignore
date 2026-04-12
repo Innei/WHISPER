@@ -9,3 +9,4 @@ app/assets/fonts/
 /build/
 .vercel
 .env*.local
+.whisper-cache/

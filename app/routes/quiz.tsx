@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Route } from "./+types/quiz";
 import { PageFrame } from "~/components/PageFrame";
 import { QuestionBlock } from "~/components/QuestionBlock";
-import { resolveQuestionContent } from "~/lib/data/questions";
+import { resolveQuestionContent } from "virtual:whisper/data";
 import {
   answerCellFromOption,
   buildQuizFlow,
