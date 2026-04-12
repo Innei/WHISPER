@@ -1,24 +1,36 @@
-import { style } from "@vanilla-extract/css";
+import { globalStyle, style } from "@vanilla-extract/css";
 
 import { vars } from "~/styles/tokens.css";
 
-export const top = style({
-  display: "grid",
-  gap: vars.space.s2,
+/* ── Ink dots container ── */
+
+export const resultContent = style({
+  position: "relative",
 });
 
-export const hero = style({
-  display: "grid",
-  gap: vars.space.s6,
+/* ── Ink dots ── */
+
+export const inkDot = style({
+  position: "absolute",
+  borderRadius: "50%",
+  background: vars.color.ink80,
+  pointerEvents: "none",
+  zIndex: 2,
 });
 
-export const portraitFrame = style({
-  width: "min(100%, 360px)",
+/* ── Portrait ── */
+
+export const portraitWrap = style({
+  width: "min(100%, 260px)",
   margin: "0 auto",
+  position: "relative",
+  willChange: "transform, opacity, filter",
+});
+
+export const portraitOuter = style({
   aspectRatio: "1 / 1",
-  overflow: "hidden",
-  background: vars.color.paperRaised,
-  border: `1px solid ${vars.color.ink20}`,
+  overflow: "visible",
+  filter: "url(#deckle-portrait)",
 });
 
 export const portrait = style({
@@ -34,11 +46,26 @@ export const portraitPlaceholder = style({
   background: vars.color.paperRaised,
 });
 
+/* ── Hero header ── */
+
+export const hero = style({
+  display: "grid",
+  gap: vars.space.s6,
+});
+
+export const top = style({
+  marginTop: vars.space.s6,
+  display: "grid",
+  gap: vars.space.s2,
+  textAlign: "center",
+});
+
 export const mark = style({
   color: vars.color.ink100,
   fontFamily: vars.font.mark,
   fontSize: vars.text.xxxl,
   lineHeight: vars.lineHeight.tight,
+  letterSpacing: "0.08em",
 });
 
 export const name = style({
@@ -47,13 +74,18 @@ export const name = style({
   lineHeight: vars.lineHeight.tight,
 });
 
+/* ── Excerpt ── */
+
 export const excerpt = style({
   marginTop: vars.space.s4,
   color: vars.color.ink60,
   fontSize: vars.text.sm,
   lineHeight: vars.lineHeight.normal,
   fontStyle: "italic",
+  textAlign: "center",
 });
+
+/* ── Monologue ── */
 
 export const monologue = style({
   marginTop: vars.space.s12,
@@ -64,14 +96,27 @@ export const monologue = style({
   lineHeight: vars.lineHeight.prose,
 });
 
-export const linesWrap = style({
+/* ── Dimension note (replaces ink lines) ── */
+
+export const dimensionNote = style({
   marginTop: vars.space.s8,
+  color: vars.color.ink60,
+  fontSize: vars.text.base,
+  lineHeight: vars.lineHeight.prose,
+  textAlign: "center",
 });
+
+/* ── Block cards ── */
 
 export const blocks = style({
   marginTop: vars.space.s12,
   display: "grid",
   gap: vars.space.s4,
+});
+
+export const blockWrap = style({
+  position: "relative",
+  willChange: "transform, opacity, filter",
 });
 
 export const block = style({
@@ -80,12 +125,14 @@ export const block = style({
   paddingBottom: vars.space.s4,
   paddingLeft: vars.space.s4,
   paddingRight: vars.space.s4,
+  filter: "url(#deckle-card)",
 });
 
 export const blockTitle = style({
-  color: vars.color.ink60,
-  fontSize: vars.text.sm,
+  color: vars.color.ink40,
+  fontSize: vars.text.xs,
   lineHeight: vars.lineHeight.normal,
+  letterSpacing: "0.12em",
 });
 
 export const blockBody = style({
@@ -95,6 +142,41 @@ export const blockBody = style({
   lineHeight: vars.lineHeight.prose,
 });
 
+/* ── Hidden face note ── */
+
+export const hiddenNote = style({
+  marginTop: vars.space.s8,
+  paddingTop: vars.space.s4,
+  position: "relative",
+  textAlign: "center",
+});
+
+globalStyle(`${hiddenNote}::before`, {
+  content: '""',
+  position: "absolute",
+  top: 0,
+  left: "20%",
+  right: "20%",
+  height: "1px",
+  background: `linear-gradient(90deg, transparent, ${vars.color.ink40} 30%, ${vars.color.ink40} 50%, transparent 70%, ${vars.color.ink40} 85%, transparent)`,
+  opacity: 0.5,
+});
+
+export const hiddenNoteText = style({
+  color: vars.color.ink40,
+  fontSize: vars.text.sm,
+  fontStyle: "italic",
+  lineHeight: vars.lineHeight.normal,
+});
+
+/* ── Conditional notes ── */
+
+export const conditional = style({
+  marginTop: vars.space.s4,
+  display: "grid",
+  gap: vars.space.s4,
+});
+
 export const note = style({
   color: vars.color.ink60,
   fontSize: vars.text.sm,
@@ -102,14 +184,8 @@ export const note = style({
   fontStyle: "italic",
 });
 
-export const conditional = style({
-  marginTop: vars.space.s12,
-  display: "grid",
-  gap: vars.space.s4,
-});
-
 export const reincarnation = style({
-  paddingTop: vars.space.s12,
+  paddingTop: vars.space.s4,
   borderTop: `1px dashed ${vars.color.ink20}`,
   color: vars.color.ink60,
   fontSize: vars.text.sm,
@@ -117,14 +193,18 @@ export const reincarnation = style({
   fontStyle: "italic",
 });
 
+/* ── Actions ── */
+
 export const shareWrap = style({
   marginTop: vars.space.s8,
+  textAlign: "center",
 });
 
 export const utilityWrap = style({
   marginTop: vars.space.s12,
   display: "grid",
   gap: vars.space.s4,
+  textAlign: "center",
 });
 
 export const action = style({

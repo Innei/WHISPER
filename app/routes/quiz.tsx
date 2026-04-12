@@ -14,6 +14,7 @@ import {
 } from "~/lib/logic/branching";
 import { decodeQuizState, encode, encodeQuizState } from "~/lib/logic/codec";
 import { springs } from "~/lib/motion";
+import { buildMeta } from "~/lib/seo";
 import { springScrollToElement } from "~/lib/springScroll";
 import { isBranchStep, isQuestionStep } from "~/lib/types";
 import { useQuizStore } from "~/stores/useQuizStore";
@@ -34,7 +35,12 @@ const PROGRESSIVE_BLUR_LAYERS = [
 ] as const;
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "WHISPER · 测试中" }];
+  return buildMeta({
+    title: "WHISPER · 测试中",
+    description: "最近的你，更像哪一种时刻？请顺着此刻把这次测试做完。",
+    pathname: "/quiz",
+    robots: "noindex,nofollow",
+  });
 }
 
 export default function Quiz() {

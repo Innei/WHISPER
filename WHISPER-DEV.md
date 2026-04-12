@@ -176,6 +176,18 @@ RR7 的 `app/root.tsx` 是全站的 `<html>` 包裹。WHISPER 的主题防闪烁
 3. `theme === 'auto'` 时 `matchMedia('(prefers-color-scheme: dark)').matches` 决定,否则按 `light` / `dark` 字面量走。
 4. 永远给 `<html>` 挂上正确的主题 class,**不依赖 React 首屏渲染**——这是不出现 FOUC 的前提。
 
+#### 1.4.4 公开抓取场景下的 metadata / OG / favicon
+
+WHISPER 是静态托管 + 客户端结果页,所以公开抓取(搜索引擎 / 社交平台预览 / 聊天工具 unfurl)看到的并不总是 hydrate 之后的 DOM。尤其 `/result/:hash` 这条分享路径,服务器真正返回的是 `/result-shell` 的静态 HTML。因此,**公开预览所需的 metadata 不能依赖客户端运行后再补**。
+
+实现约束如下:
+
+- **SEO 描述符集中在 `app/lib/seo.ts`**。每条路由各自调用同一个 builder 产出 `title` / `description` / `robots` / `og:*` / `twitter:*`。不要把这些字段塞到 root route 的 `meta()` 里指望被子路由继承——RR7 取的是**最后命中的 route meta**。
+- **`app/root.tsx` 只放不会随路由变化的 `<head>` 元素**: favicon links、apple touch icon、`site.webmanifest`、`theme-color`、`color-scheme`。这些值不需要 route 级覆盖。
+- **首页(`/`)可索引,流程页与结果页不可索引**。`/quiz`、`/result-shell`、`/result/:hash` 一律 `noindex,nofollow`。结果链接的传播依靠 Open Graph 预览和页面正文,不依靠搜索收录。
+- **OG 图与 favicon 走静态公有资源**: `public/og-image.png`、`public/favicon.ico`、`public/favicon-16x16.png`、`public/favicon-32x32.png`、`public/apple-touch-icon.png`、`public/android-chrome-*.png`、`public/site.webmanifest`。结果页即使在 rewrite 壳阶段也能立刻给出可抓取的图片地址。
+- **不要在代码里硬编码正式域名**。如果部署时已经知道 canonical origin,通过 `VITE_SITE_URL` 注入,由 builder 产出 `canonical` / `og:url` / 绝对 `og:image`。如果没给,就只输出站内绝对路径(`/og-image.png` 这类),让浏览器或抓取器按当前 origin 解析。
+
 ### 1.5 样式系统 —— vanilla-extract + design token
 
 > 本节只回答「vanilla-extract 的工程侧怎么布线」。**具体的 token 值、字体选型、尺度梯度、调色板、动效与可访问性底线,全部在 [`WHISPER-DESIGN.md`](./WHISPER-DESIGN.md) 里**。本节写到 `TODO ui` 的地方,就是等 DESIGN 文档里对应章节的值直接拷进来——结构(契约层)在本节定,值(主题层)在 DESIGN 文档定,两边不交叉。

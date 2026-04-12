@@ -114,6 +114,7 @@ export interface PersonalityContent {
   name: string;
   excerpt: string;
   monologue: string;
+  dimensionNote?: string;
   blocks: PersonalityBlocks;
   visibleOrigin: VisibleCode;
   family: Family;

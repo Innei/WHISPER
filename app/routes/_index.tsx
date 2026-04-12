@@ -7,17 +7,16 @@ import { PageFrame } from "~/components/PageFrame";
 import { routingOptions } from "virtual:whisper/data";
 import { encodeQuizState } from "~/lib/logic/codec";
 import { springs } from "~/lib/motion";
+import { buildMeta, HOME_DESCRIPTION } from "~/lib/seo";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./_index.css";
 
 export function meta(_: Route.MetaArgs) {
-  return [
-    { title: "WHISPER · 晚风集" },
-    {
-      name: "description",
-      content: "测最近的你，不测永远的你。",
-    },
-  ];
+  return buildMeta({
+    title: "WHISPER · 晚风集",
+    description: HOME_DESCRIPTION,
+    pathname: "/",
+  });
 }
 
 export default function Index() {
