@@ -1,10 +1,10 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router";
 
 import type { Route } from "./+types/_index";
 import { OptionRow } from "~/components/OptionRow";
 import { PageFrame } from "~/components/PageFrame";
-import { routingOptions } from "~/lib/data/questions";
+import { routingOptions } from "virtual:whisper/data";
 import { encodeQuizState } from "~/lib/logic/codec";
 import { springs } from "~/lib/motion";
 import { useQuizStore } from "~/stores/useQuizStore";
@@ -34,7 +34,7 @@ export default function Index() {
 
   return (
     <PageFrame>
-      <motion.section
+      <m.section
         className={styles.titleBlock}
         initial={reduceMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -44,9 +44,9 @@ export default function Index() {
             : { duration: heroTimings.pageDuration, ease: "easeOut" }
         }
       >
-        <motion.h1 className={styles.title}>晚风集</motion.h1>
+        <m.h1 className={styles.title}>晚风集</m.h1>
         <div className={styles.ruleWrap}>
-          <motion.div
+          <m.div
             className={styles.rule}
             initial={reduceMotion ? false : { scaleX: 0 }}
             animate={{ scaleX: 1 }}
@@ -62,9 +62,9 @@ export default function Index() {
           />
         </div>
         <p className={styles.subtitle}>二十四种独处</p>
-      </motion.section>
+      </m.section>
 
-      <motion.p
+      <m.p
         className={styles.epigraph}
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -75,9 +75,9 @@ export default function Index() {
         }
       >
         有些状态你没跟任何人说过。
-      </motion.p>
+      </m.p>
 
-      <motion.section
+      <m.section
         className={styles.questionBlock}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -107,7 +107,7 @@ export default function Index() {
             />
           ))}
         </section>
-      </motion.section>
+      </m.section>
     </PageFrame>
   );
 }

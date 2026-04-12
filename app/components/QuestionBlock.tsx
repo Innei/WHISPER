@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { motion, useAnimationControls, useReducedMotion } from "motion/react";
+import { m, useAnimationControls, useReducedMotion } from "motion/react";
 
 import type { AnswerCell, Branch, Option, Question } from "~/lib/types";
 import { springs } from "~/lib/motion";
@@ -41,7 +41,7 @@ export const QuestionBlock = forwardRef<
   const targetOpacity = answered ? 0.4 : 1;
 
   return (
-    <motion.section
+    <m.section
       ref={ref}
       className={styles.question}
       initial={reduceMotion ? false : { opacity: 0, y: 16 }}
@@ -49,7 +49,7 @@ export const QuestionBlock = forwardRef<
       transition={reduceMotion ? undefined : springs.enter}
       style={{ y: 0 }}
     >
-      <motion.div animate={controls}>
+      <m.div animate={controls}>
         <p className={styles.prompt}>{prompt}</p>
         <div className={styles.options}>
           {options.map((option, optionIndex) => (
@@ -70,7 +70,7 @@ export const QuestionBlock = forwardRef<
             />
           ))}
         </div>
-      </motion.div>
-    </motion.section>
+      </m.div>
+    </m.section>
   );
 });

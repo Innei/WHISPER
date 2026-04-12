@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { Link, useParams } from "react-router";
 
 import type { Route } from "./+types/result.$hash";
@@ -70,7 +70,7 @@ export default function ResultRoute() {
 
   return (
     <PageFrame measure="wide">
-      <motion.header
+      <m.header
         className={styles.top}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -78,31 +78,31 @@ export default function ResultRoute() {
       >
         <p className={styles.mark}>{decoded.code}</p>
         <h1 className={styles.name}>{personality.name}</h1>
-      </motion.header>
+      </m.header>
 
-      <motion.p
+      <m.p
         className={styles.excerpt}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? undefined : { ...springs.enter, delay: 0.08 }}
       >
         {personality.excerpt}
-      </motion.p>
+      </m.p>
 
       <section className={styles.monologue}>
         {personality.monologue.split(/\n{2,}/).map((paragraph, index) => (
-          <motion.p
+          <m.p
             key={paragraph}
             initial={reduceMotion ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={reduceMotion ? undefined : { ...springs.enter, delay: 0.16 + index * 0.08 }}
           >
             {paragraph}
-          </motion.p>
+          </m.p>
         ))}
       </section>
 
-      <motion.section
+      <m.section
         className={styles.blocks}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -120,19 +120,19 @@ export default function ResultRoute() {
           <p className={styles.blockTitle}>如果是一本书</p>
           <p className={styles.blockBody}>{personality.blocks.book}</p>
         </article>
-      </motion.section>
+      </m.section>
 
-      <motion.section
+      <m.section
         className={styles.linesWrap}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? undefined : { ...springs.enter, delay: 0.56 }}
       >
         <InkLines dimensions={decoded.dimensions} />
-      </motion.section>
+      </m.section>
 
       {decoded.driftCount >= 5 || transitionLine ? (
-        <motion.section
+        <m.section
           className={styles.conditional}
           initial={reduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -140,7 +140,7 @@ export default function ResultRoute() {
         >
           {decoded.driftCount >= 5 ? <p className={styles.note}>{DRIFT_NOTE}</p> : null}
           {transitionLine ? <p className={styles.reincarnation}>{transitionLine}</p> : null}
-        </motion.section>
+        </m.section>
       ) : null}
 
       <div className={styles.shareWrap}>

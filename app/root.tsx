@@ -6,6 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { LazyMotion, domMax } from "motion/react";
 
 import type { Route } from "./+types/root";
 import "@fontsource/cormorant-garamond/400.css";
@@ -35,7 +36,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <LazyMotion features={domMax} strict>
+      <Outlet />
+    </LazyMotion>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
