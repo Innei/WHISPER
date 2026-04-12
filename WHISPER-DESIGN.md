@@ -172,6 +172,8 @@ This keeps deployment mechanically simple. There is no separate font build step,
 
 ```
 --space-16   top breathing room
+PORTRAIT     square editorial illustration, centered, max-width 360px
+--space-6
 TYPE NAME (--text-3xl)
 --space-4
 SUBHEAD     (--text-sm, --ink-60)
@@ -198,11 +200,13 @@ The quiz is a single long page. All questions that have been unlocked live in th
 
 ### 5.1 Viewport follow
 
-When a question is answered and the next question enters, the page automatically scrolls to bring the new question into view. The scroll is driven by `Element.scrollIntoView({ behavior: 'smooth', block: 'start' })` with a `--space-12` offset from the top edge so the new question does not land flush against the viewport top.
+When a question is answered and the next question enters, the page automatically scrolls to bring the new question into view. The scroll target is still computed explicitly rather than by geometric centering, but the movement itself is driven by a spring scroller (`motion`'s `animateValue`) rather than the browser's built-in smooth-scroll. The new question's top edge lands at roughly **22% of the viewport height** from the top, clamped to a band equivalent to `--space-12` through a slightly larger offset on tall screens. This places the prompt slightly above the geometric center so that the full question block reads as visually centered once its options are taken into account.
 
 The scroll fires after the new question's entrance spring (`springs.enter`) has started — not after it settles. The two motions overlap: content is rising into position while the viewport is moving toward it. This prevents the visual of content arriving behind the scroll.
 
-The user may scroll freely at any time. If a user scrolls back up to review a previous question, no lock or redirect is applied. The auto-scroll only fires once per new question arrival.
+The user may scroll freely at any time. If a user scrolls back up to review a previous question, no lock or redirect is applied. The auto-scroll only fires once per new question arrival, and any wheel/touch scroll input aborts the in-flight spring immediately.
+
+The quiz page also carries a **top and bottom paper veil**: two fixed shallow overlays built from stacked backdrop-blur bands with progressively stronger masks, plus a paper-tinted gradient to hide edge artifacts. Their job is not decoration but stagecraft. As question blocks approach the viewport edge, they appear to recede into the paper rather than being hard-clipped by the browser frame.
 
 ### 5.2 Answered questions remain fully visible
 
@@ -216,9 +220,9 @@ Questions are separated by `--space-6` (40px) of vertical whitespace only. No ha
 
 At any point there is exactly one active question: the lowest question in the DOM that has not yet been answered. The active question renders at full opacity with `--ink-80` body text — this is the default rendering, no special treatment required.
 
-All questions above the active question (i.e., already answered) render at `opacity: 0.4`. This is applied as a CSS class (`is-answered`) toggled on the question wrapper element. The reduction to `0.4` is intentional and should not be raised — at `0.5` or above the visual separation between past and present weakens to the point of being noise rather than signal. The answered questions are still fully readable at `0.4`; the effect is a gentle recession, not a grayout.
+Every other question currently in the DOM — both the answered ones above and the unlocked but not-yet-current ones below — renders at `opacity: 0.4`. The reduction to `0.4` is intentional and should not be raised — at `0.5` or above the visual separation between present and non-present weakens to the point of being noise rather than signal. The dimmed questions remain fully readable; the effect is a gentle recession, not a grayout.
 
-The `is-answered` opacity change is instantaneous (no transition), consistent with the snap rule in §7.1.
+The active/non-active opacity change is instantaneous (no transition), consistent with the snap rule in §7.1.
 
 ---
 
@@ -293,7 +297,8 @@ When the prologue question is answered, the first main-line question enters usin
 The result page renders all elements into the DOM at once on route entry. There is no scroll-triggered loading. The entry sequence is controlled entirely by staggered `springs.enter` (§10.2). Document order is:
 
 ```
-TYPE NAME + CODE          enters first
+PORTRAIT + TYPE NAME + CODE
+                         enters first as one block
 HOOK LINE                 +80ms
 MONOLOGUE — paragraph 1   +160ms
 MONOLOGUE — paragraph 2   +240ms
@@ -465,7 +470,7 @@ The threshold for showing a sentence is: *would the user notice something is mis
 
 **`ProseBlock`** — a paragraph of body prose. Accepts plain text only; no nested components, no inline styles. Applies `--text-lg --lh-prose --ink-80 --font-prose`.
 
-**`Question`** — renders a prompt (`--text-base --ink-80`) and a list of `Option`s, separated by `--space-4`. Accepts an `isAnswered` boolean that applies the `opacity: 0.4` recession class (§5.4).
+**`Question`** — renders a prompt (`--text-base --ink-80`) and a list of `Option`s, separated by `--space-4`. Accepts an `isActive` boolean that keeps the current question at full opacity while every other unlocked question recedes to `opacity: 0.4` (§5.4).
 
 **`Option`** — a row with left rail, per §11.1. Its entire API is `{ label, selected, onSelect, disabled? }`. There is no icon slot, no helper-text slot, no badge slot.
 
@@ -708,6 +713,6 @@ No other token changes at this breakpoint. The prose measure, line height, and s
 
 ## 19. Illustration
 
-Each type will eventually have one editorial illustration — one per 32 types (16 face + 16 hidden). Illustrations are deferred until after the core product ships.
+Each type has one editorial illustration — one per 32 types (16 face + 16 hidden) — rendered at the top of the result page. Source assets are square (`1:1`) and are treated as fixed content, not responsive art direction.
 
-The only constraint recorded here: **illustrations must be compatible with the ink-on-paper vocabulary**. Monochrome. No tonal gradients beyond two grays. No rendered 3D lighting. The style, medium, and exact visual treatment are left open for the illustration phase. The constraint exists to prevent illustrations from importing a visual register that contradicts the rest of the system — not to prescribe a specific technique.
+The constraints are narrow on purpose: **illustrations must remain compatible with the ink-on-paper vocabulary**. Monochrome. No tonal gradients beyond two grays. No rendered 3D lighting. The result page presents them as quiet plates, centered above the type mark, with no caption, overlay, or chrome beyond a 1px ink hairline. Missing art falls back to an empty raised-paper block rather than collapsing the layout.

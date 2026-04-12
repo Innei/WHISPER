@@ -87,6 +87,8 @@ interface PriorState {
 
 **持久化的边界要守住**。只有 `useThemeStore` 和 `usePriorStore` 走 `persist` 中间件,`useQuizStore` 绝对不落 localStorage。答题过程里的中间状态只允许镜像到 `/quiz?state=...` 这一段 URL query:它服务于**刷新恢复**,但不形成额外的浏览器本地档案,也不会污染结果页的 prior 机制。设计文档 §6.5.1 里"中途退出不写"针对的是**存档层**,不是这种可随页面地址一起消失的瞬时恢复态。
 
+这段 query 镜像在实现上属于**同页内状态同步**,不是一次"新页面导航"。因此 `setSearchParams` 必须带 `preventScrollReset: true`,否则每次作答更新 `state` 参数时浏览器都会把滚动位置弹回页顶,破坏设计文档 §5.1 的连续滚动观感。
+
 `persist` 中间件使用要点:
 
 - **每个 persist store 独立 key**,不要共用 `whisper-state` 这种笼统键名。
@@ -466,7 +468,7 @@ WHISPER 不引 Stylelint——vanilla-extract 的 `*.css.ts` 不是传统 CSS �
 
 ### 1.6 资源打包
 
-头图资源(设计文档 §6.1 的竖版插画/照片,共 32 张)用 Vite 的 `import.meta.glob` 一次性收齐:
+头图资源(设计文档 §6.1 的方形插画/照片,共 32 张)用 Vite 的 `import.meta.glob` 一次性收齐:
 
 ```ts
 // app/lib/portraits.ts
@@ -476,9 +478,16 @@ const modules = import.meta.glob('../assets/portraits/*.webp', {
   import: 'default',
 }) as Record<string, string>;
 
+const portraits = Object.fromEntries(
+  Object.entries(modules).flatMap(([path, url]) => {
+    const filename = path.split('/').pop();
+    if (!filename) return [];
+    return [[filename.replace(/\.webp$/u, ''), url]];
+  }),
+) as Partial<Record<TypeCode, string>>;
+
 export function getPortrait(code: TypeCode): string | undefined {
-  const entry = Object.entries(modules).find(([path]) => path.endsWith(`/${code}.webp`));
-  return entry?.[1];
+  return portraits[code];
 }
 ```
 
@@ -744,16 +753,21 @@ const PERM_V1: readonly number[] = [ /* 固定 54 长整数数组,示例略 */ ]
 对置换后的每个字符,用一个**版本专属的字符映射表** `CHARMAP_V1` 做替换:
 
 ```ts
-// 原字符 (14 种): 0 1 2 3 4 5 6 7 8 9 x s d -
-// 映射目标      : k 3 q Z m 7 W a x n R 2 F o
+// 原字符 = 明文 14 种答案字符 + checksum 可能出现的 base36 字母
+// 下面先列核心的 14 种,其余 checksum 字母继续映到未占用的 URL-safe 字符
 const CHARMAP_V1 = {
   '0': 'k', '1': '3', '2': 'q', '3': 'Z', '4': 'm',
   '5': '7', '6': 'W', '7': 'a', '8': 'x', '9': 'n',
   'x': 'R', 's': '2', 'd': 'F', '-': 'o',
+  'a': 'A', 'b': 'B', 'c': 'C', 'e': 'D', 'f': 'E',
+  'g': 'G', 'h': 'H', 'i': 'I', 'j': 'J', 'k': 'K',
+  'l': 'L', 'm': 'M', 'n': 'N', 'o': 'O', 'p': 'P',
+  'q': 'Q', 'r': 'S', 't': 'T', 'u': 'U', 'v': 'V',
+  'w': 'X', 'y': 'Y', 'z': '0',
 };
 ```
 
-注意这不是 Base36 编码——只是一张 14 → 14 的替换表。映射目标字符故意选得"看起来像乱码":大小写混合、数字字母混杂、无规律。**映射必须双射**(每个源字符对应唯一目标字符,且任意两个源字符不映射到同一个目标字符),否则解码无法还原。
+注意这不是 Base36 编码——只是把 `plaintext + checksum` 里实际可能出现的字符做一张**固定双射替换表**。由于 checksum 用的是两位 base36,映射表必须覆盖那 23 个额外字母,否则会在编码阶段静默丢字符。映射目标字符故意选得"看起来像乱码":大小写混合、数字字母混杂、无规律。**映射必须双射**(每个源字符对应唯一目标字符,且任意两个源字符不映射到同一个目标字符),否则解码无法还原。
 
 这里有一个微妙的点: `'2' → 'q'`、`'x' → 'R'`、`'s' → '2'`——这是**有意的**,让明文里的 `2` 变成 `q`,而明文里的 `s` 变成 `2`。于是看到 `q` 的人猜不到那原本是 `2`,看到 `2` 的人猜不到那原本是 `s`。但因为映射全局双射,解码器反查表就能 100% 还原。
 
@@ -763,7 +777,7 @@ const CHARMAP_V1 = {
 ciphertext = CHARMAP_V1.apply( PERM_V1.apply( plaintext + checksum ) )
 ```
 
-ciphertext 是 54 字符长,完全由上面 14 种映射后字符组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
+ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
 
 ### 3.3 解码管线
 
@@ -824,8 +838,8 @@ export const PLAINTEXT_LENGTH = 52;   // 1 version + 1 routing + 20 trunk + 30 b
 export const CIPHERTEXT_LENGTH = 54;  // + 2 checksum
 
 export const PERM_V1: readonly number[] = [/* 固定 54 长数组 */];
-export const CHARMAP_V1: Readonly<Record<string, string>> = {/* 14→14 双射 */};
-export const UNCHARMAP_V1: Readonly<Record<string, string>> = {/* 反向 14→14 */};
+export const CHARMAP_V1: Readonly<Record<string, string>> = {/* 完整双射,覆盖 plaintext + checksum 可能字符 */};
+export const UNCHARMAP_V1: Readonly<Record<string, string>> = {/* 反向双射 */};
 
 export function fnv1a32(s: string): number { /* 标准 FNV-1a */ }
 
@@ -847,7 +861,7 @@ export function decode(cipher: string): Result | { retired: true };
 
 1. 把 `PERM_V1` / `CHARMAP_V1` / checksum 算法改动或覆盖(见 §3.5 冻结条款)
 2. 把随机性引入编码过程(加盐、时间戳等)——编码必须是 pure function
-3. 在解码失败时尝试"部分修复"(比如宽容一位校验错误)——失败就是 retired
+3. 在公开结果页的 `decode()` 失败时尝试"部分修复"(比如宽容一位校验错误)——失败就是 retired。仅 `decodeQuizState()` 可以为了兼容旧的坏 query state 做定点恢复,而且恢复范围只限历史 bug 造成的 checksum 位丢失。
 
 ---
 
@@ -1019,7 +1033,7 @@ export function buildTransitionLine(prior: Result, current: Result): string {
 4. 实现设计文档 §7.4 的前置题和它的 4 种 routing(variants 可以先留一套默认措辞,routing-specific 措辞可以随后补齐)。
 5. 实现 `app/lib/logic/branching.ts`:`computeNextStep(runtime, questions, branches)` 根据已答 runtime 返回"下一步显示什么题",主线顺序为主,命中 trigger 就插入对应分支。`useQuizStore.advance()` 调用它。
 6. 实现开发文档 §3 的完整编码管线:`PLAINTEXT_LENGTH = 52` / `CIPHERTEXT_LENGTH = 54`,包含 FNV-1a 校验位、`PERM_V1` 位置置换、`CHARMAP_V1` 字符替换。`encode(rawAnswers)` + `decode(cipher)` + `derive(plaintext)` 三个函数各自 pure。
-7. 实现设计文档 §6 的结果页结构:头图 + 类型名 + 代码(§6.1)、主独白(§6.2,每种类型一段 150 字的第二人称散文)、三个小板块(§6.3)、四条墨线(§6.4,纯 CSS / SVG,**不要引入图表库**)、条件性追加块(§6.5)。共需要 32 段独白(16 显面 + 16 隐面)。
+7. 实现设计文档 §6 的结果页结构:头图 + 类型名 + 代码(§6.1)、主独白(§6.2,每种类型一段 150 字的第二人称散文)、三个小板块(§6.3)、四条墨线(§6.4,纯 CSS / SVG,**不要引入图表库**)、条件性追加块(§6.5)。头图资源为 `app/assets/portraits/*.webp`,结果页顶部通过 `app/lib/portraits.ts` 依类型代号取图,缺图时渲染静默占位块。共需要 32 段独白(16 显面 + 16 隐面)。
 8. 实现设计文档 §3.1–§3.3 的三种非典型答法的 UI 语义和计数逻辑,**禁止把它们折叠成单一的"跳过"**。对应 `AnswerCell` 的四种 kind。
 9. 实现显 / 隐触发(设计文档 §4.3 的 `skipCount ≥ 3`)与独立代号映射(§5.2 的 `HIDDEN_ORIGIN`),用户侧只看到最终代号,不看到原坐标。
 10. 实现开发文档 §四 的 `usePriorStore` + `buildTransitionLine`,写一份覆盖常见组合和家族级兜底的连线文案词典,以及结果页底部的"清空历史"入口。
@@ -1028,7 +1042,7 @@ export function buildTransitionLine(prior: Result, current: Result): string {
 
 ### 5.3 可选的后续延展(不影响上线)
 
-- **分享卡生成**:每种类型一张极简竖版图。
+- **分享卡生成**:把结果页已有的方形头图语汇延展到分享卡,而不是另起一套插画系统。
 - **「给你写信」模式**:把结果做成一封可以转发的信件格式。
 
 ---

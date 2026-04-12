@@ -49,11 +49,64 @@ export const CHARMAP_V1 = {
   s: "2",
   d: "F",
   "-": "o",
+  a: "A",
+  b: "B",
+  c: "C",
+  e: "D",
+  f: "E",
+  g: "G",
+  h: "H",
+  i: "I",
+  j: "J",
+  k: "K",
+  l: "L",
+  m: "M",
+  n: "N",
+  o: "O",
+  p: "P",
+  q: "Q",
+  r: "S",
+  t: "T",
+  u: "U",
+  v: "V",
+  w: "X",
+  y: "Y",
+  z: "0",
 } as const;
 
 export const UNCHARMAP_V1 = Object.fromEntries(
   Object.entries(CHARMAP_V1).map(([key, value]) => [value, key]),
 ) as Readonly<Record<string, string>>;
+
+const LEGACY_OMITTED_CHECKSUM_CHARS = [
+  "a",
+  "b",
+  "c",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "o",
+  "p",
+  "q",
+  "r",
+  "t",
+  "u",
+  "v",
+  "w",
+  "y",
+  "z",
+] as const;
+const CHECKSUM_PERMUTED_POSITIONS = {
+  high: PERM_V1.indexOf(52),
+  low: PERM_V1.indexOf(53),
+} as const;
 
 function serializeAnswer(answer: AnswerCell | undefined) {
   if (!answer) {
@@ -97,7 +150,13 @@ function reversePermutation(input: string) {
 function applyCharmap(input: string) {
   return input
     .split("")
-    .map((char) => CHARMAP_V1[char as keyof typeof CHARMAP_V1])
+    .map((char) => {
+      const mapped = CHARMAP_V1[char as keyof typeof CHARMAP_V1];
+      if (!mapped) {
+        throw new Error(`Unexpected char "${char}" during charmap.`);
+      }
+      return mapped;
+    })
     .join("");
 }
 
@@ -114,34 +173,11 @@ function checksumFor(plaintext: string) {
     .padStart(2, "0");
 }
 
-export function fnv1a32(input: string) {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < input.length; index += 1) {
-    hash ^= input.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-export function encode(rawAnswers: RawAnswers) {
-  const plaintext = buildPlaintext(rawAnswers);
-  if (plaintext.length !== PLAINTEXT_LENGTH) {
-    throw new Error(`Unexpected plaintext length ${plaintext.length}.`);
-  }
-  const augmented = `${plaintext}${checksumFor(plaintext)}`;
-  return applyCharmap(applyPermutation(augmented));
-}
-
-function decodeRawAnswers(ciphertext: string, allowIncompleteTrunk: boolean) {
-  if (ciphertext.length !== CIPHERTEXT_LENGTH) {
+function rawAnswersFromRestored(restored: string, allowIncompleteTrunk: boolean) {
+  if (restored.length !== CIPHERTEXT_LENGTH) {
     return null;
   }
 
-  if (!ciphertext.split("").every((char) => char in UNCHARMAP_V1)) {
-    return null;
-  }
-
-  const restored = reversePermutation(reverseCharmap(ciphertext));
   const plaintext = restored.slice(0, PLAINTEXT_LENGTH);
   const checksum = restored.slice(PLAINTEXT_LENGTH);
 
@@ -205,6 +241,86 @@ function decodeRawAnswers(ciphertext: string, allowIncompleteTrunk: boolean) {
   return rawAnswers;
 }
 
+function recoverLegacyBrokenQuizState(ciphertext: string) {
+  if (ciphertext.length !== CIPHERTEXT_LENGTH - 1 && ciphertext.length !== CIPHERTEXT_LENGTH - 2) {
+    return null;
+  }
+  if (!ciphertext.split("").every((char) => char in UNCHARMAP_V1)) {
+    return null;
+  }
+
+  const legacyPermuted = reverseCharmap(ciphertext);
+
+  if (ciphertext.length === CIPHERTEXT_LENGTH - 1) {
+    for (const position of [CHECKSUM_PERMUTED_POSITIONS.low, CHECKSUM_PERMUTED_POSITIONS.high]) {
+      for (const checksumChar of LEGACY_OMITTED_CHECKSUM_CHARS) {
+        const candidate = [
+          legacyPermuted.slice(0, position),
+          checksumChar,
+          legacyPermuted.slice(position),
+        ].join("");
+        const recovered = rawAnswersFromRestored(reversePermutation(candidate), true);
+        if (recovered) {
+          return recovered;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  for (const highChecksumChar of LEGACY_OMITTED_CHECKSUM_CHARS) {
+    for (const lowChecksumChar of LEGACY_OMITTED_CHECKSUM_CHARS) {
+      const candidate = [
+        legacyPermuted.slice(0, CHECKSUM_PERMUTED_POSITIONS.low),
+        lowChecksumChar,
+        legacyPermuted.slice(
+          CHECKSUM_PERMUTED_POSITIONS.low,
+          CHECKSUM_PERMUTED_POSITIONS.high - 1,
+        ),
+        highChecksumChar,
+        legacyPermuted.slice(CHECKSUM_PERMUTED_POSITIONS.high - 1),
+      ].join("");
+      const recovered = rawAnswersFromRestored(reversePermutation(candidate), true);
+      if (recovered) {
+        return recovered;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function fnv1a32(input: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+export function encode(rawAnswers: RawAnswers) {
+  const plaintext = buildPlaintext(rawAnswers);
+  if (plaintext.length !== PLAINTEXT_LENGTH) {
+    throw new Error(`Unexpected plaintext length ${plaintext.length}.`);
+  }
+  const augmented = `${plaintext}${checksumFor(plaintext)}`;
+  return applyCharmap(applyPermutation(augmented));
+}
+
+function decodeRawAnswers(ciphertext: string, allowIncompleteTrunk: boolean) {
+  if (ciphertext.length !== CIPHERTEXT_LENGTH) {
+    return null;
+  }
+
+  if (!ciphertext.split("").every((char) => char in UNCHARMAP_V1)) {
+    return null;
+  }
+
+  return rawAnswersFromRestored(reversePermutation(reverseCharmap(ciphertext)), allowIncompleteTrunk);
+}
+
 function currentCursorFor(
   trunkAnswers: Record<number, AnswerCell>,
   branchAnswers: Record<string, AnswerCell>,
@@ -233,7 +349,8 @@ export function encodeQuizState(
 }
 
 export function decodeQuizState(ciphertext: string): QuizRuntime | null {
-  const rawAnswers = decodeRawAnswers(ciphertext, true);
+  const rawAnswers =
+    decodeRawAnswers(ciphertext, true) ?? recoverLegacyBrokenQuizState(ciphertext);
   if (!rawAnswers) {
     return null;
   }

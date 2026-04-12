@@ -28,17 +28,17 @@ export const QuestionBlock = forwardRef<
     prompt: string;
     options: Option[];
     answer?: AnswerCell;
-    answered: boolean;
+    active: boolean;
     interactive?: boolean;
     onSelect: (option: Option, optionIndex: number) => void;
   }
 >(function QuestionBlock(
-  { prompt, options, answer, answered, interactive = true, onSelect },
+  { prompt, options, answer, active, interactive = true, onSelect },
   ref,
 ) {
   const controls = useAnimationControls();
   const reduceMotion = useReducedMotion();
-  const targetOpacity = answered ? 0.4 : 1;
+  const targetOpacity = active ? 1 : 0.4;
 
   return (
     <m.section

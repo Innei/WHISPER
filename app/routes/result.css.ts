@@ -7,6 +7,33 @@ export const top = style({
   gap: vars.space.s2,
 });
 
+export const hero = style({
+  display: "grid",
+  gap: vars.space.s6,
+});
+
+export const portraitFrame = style({
+  width: "min(100%, 360px)",
+  margin: "0 auto",
+  aspectRatio: "1 / 1",
+  overflow: "hidden",
+  background: vars.color.paperRaised,
+  border: `1px solid ${vars.color.ink20}`,
+});
+
+export const portrait = style({
+  display: "block",
+  width: "100%",
+  height: "100%",
+  objectFit: "cover",
+});
+
+export const portraitPlaceholder = style({
+  width: "100%",
+  height: "100%",
+  background: vars.color.paperRaised,
+});
+
 export const mark = style({
   color: vars.color.ink100,
   fontFamily: vars.font.mark,

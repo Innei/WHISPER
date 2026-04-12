@@ -10,6 +10,7 @@ import { decode } from "~/lib/logic/codec";
 import { getPersonality } from "~/lib/logic/scoring";
 import { buildTransitionLine, resolvePrior } from "~/lib/logic/transitions";
 import { springs } from "~/lib/motion";
+import { getPortrait } from "~/lib/portraits";
 import { usePriorStore } from "~/stores/usePriorStore";
 import * as styles from "./result.css";
 
@@ -59,6 +60,7 @@ export default function ResultRoute() {
 
   const personality = getPersonality(decoded.code);
   const transitionLine = prior ? buildTransitionLine(prior, decoded) : "";
+  const portrait = getPortrait(decoded.code);
 
   if (!personality) {
     return (
@@ -70,15 +72,31 @@ export default function ResultRoute() {
 
   return (
     <PageFrame measure="wide">
-      <m.header
-        className={styles.top}
+      <m.section
+        className={styles.hero}
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? undefined : springs.enter}
       >
-        <p className={styles.mark}>{decoded.code}</p>
-        <h1 className={styles.name}>{personality.name}</h1>
-      </m.header>
+        <div className={styles.portraitFrame}>
+          {portrait ? (
+            <img
+              className={styles.portrait}
+              src={portrait}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+            />
+          ) : (
+            <div className={styles.portraitPlaceholder} aria-hidden="true" />
+          )}
+        </div>
+
+        <header className={styles.top}>
+          <p className={styles.mark}>{decoded.code}</p>
+          <h1 className={styles.name}>{personality.name}</h1>
+        </header>
+      </m.section>
 
       <m.p
         className={styles.excerpt}

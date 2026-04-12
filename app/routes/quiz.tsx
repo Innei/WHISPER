@@ -1,3 +1,4 @@
+import { m, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -12,17 +13,32 @@ import {
   isQuizComplete,
 } from "~/lib/logic/branching";
 import { decodeQuizState, encode, encodeQuizState } from "~/lib/logic/codec";
+import { springs } from "~/lib/motion";
+import { springScrollToElement } from "~/lib/springScroll";
 import { isBranchStep, isQuestionStep } from "~/lib/types";
 import { useQuizStore } from "~/stores/useQuizStore";
 import * as styles from "./quiz.css";
 
 const QUIZ_STATE_QUERY_KEY = "state";
+const QUESTION_TOP_VISUAL_ANCHOR_RATIO = 0.22;
+const QUESTION_TOP_VISUAL_ANCHOR_MIN = 96;
+const QUESTION_TOP_VISUAL_ANCHOR_MAX = 176;
+const PROGRESSIVE_BLUR_LAYERS = [
+  styles.progressiveBlurLayer1,
+  styles.progressiveBlurLayer2,
+  styles.progressiveBlurLayer3,
+  styles.progressiveBlurLayer4,
+  styles.progressiveBlurLayer5,
+  styles.progressiveBlurLayer6,
+  styles.progressiveBlurLayer7,
+] as const;
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "WHISPER · 测试中" }];
 }
 
 export default function Quiz() {
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const routing = useQuizStore((state) => state.routing);
@@ -62,8 +78,10 @@ export default function Quiz() {
       : !runtime.branchAnswers[step.question.id],
   );
   const currentStep = activeIndex >= 0 ? flow[activeIndex] : null;
+  const answeredCount = activeIndex >= 0 ? activeIndex : flow.length;
   const progressCurrent = currentStep?.ordinal ?? flow.length;
   const progressTotal = flow.length;
+  const progressRatio = progressTotal > 0 ? answeredCount / progressTotal : 0;
 
   useEffect(() => {
     if (!queryRuntime || routing) {
@@ -84,7 +102,7 @@ export default function Quiz() {
 
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.set(QUIZ_STATE_QUERY_KEY, encodedState);
-    setSearchParams(nextSearchParams, { replace: true });
+    setSearchParams(nextSearchParams, { replace: true, preventScrollReset: true });
   }, [queryState, searchParams, setSearchParams, storeRuntime]);
 
   useEffect(() => {
@@ -110,8 +128,26 @@ export default function Quiz() {
     if (!element) {
       return;
     }
-    element.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [currentStep, flow]);
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const visualAnchor = Math.min(
+      QUESTION_TOP_VISUAL_ANCHOR_MAX,
+      Math.max(QUESTION_TOP_VISUAL_ANCHOR_MIN, viewportHeight * QUESTION_TOP_VISUAL_ANCHOR_RATIO),
+    );
+
+    if (reduceMotion) {
+      const targetTop = Math.max(
+        0,
+        window.scrollY + element.getBoundingClientRect().top - visualAnchor,
+      );
+      window.scrollTo(0, targetTop);
+      return;
+    }
+
+    const animation = springScrollToElement(element, -visualAnchor);
+    return () => {
+      animation?.stop();
+    };
+  }, [currentStep, flow, reduceMotion]);
 
   if (!runtime.routing) {
     return (
@@ -134,7 +170,55 @@ export default function Quiz() {
 
   return (
     <PageFrame>
+      <div className={styles.viewportEffects} aria-hidden="true">
+        <div className={`${styles.progressiveBlur} ${styles.progressiveBlurTop}`}>
+          {PROGRESSIVE_BLUR_LAYERS.map((className, index) => (
+            <div key={`top-blur-${index}`} className={className} />
+          ))}
+          <div className={styles.progressiveBlurGradient} />
+        </div>
+        <div className={`${styles.progressiveBlur} ${styles.progressiveBlurBottom}`}>
+          {PROGRESSIVE_BLUR_LAYERS.map((className, index) => (
+            <div key={`bottom-blur-${index}`} className={className} />
+          ))}
+          <div className={styles.progressiveBlurGradient} />
+        </div>
+      </div>
+
       <p className={styles.progress}>第 {progressCurrent} 题 / 共 {progressTotal} 题</p>
+
+      <aside
+        className={styles.floatingProgress}
+        aria-label={`答题进度：第 ${progressCurrent} 题，共 ${progressTotal} 题`}
+      >
+        <div className={styles.floatingProgressRing}>
+          <svg
+            className={styles.floatingProgressSvg}
+            viewBox="0 0 72 72"
+            aria-hidden="true"
+          >
+            <circle
+              className={styles.floatingProgressTrack}
+              cx="36"
+              cy="36"
+              r="30"
+            />
+            <m.circle
+              className={styles.floatingProgressArc}
+              cx="36"
+              cy="36"
+              r="30"
+              initial={false}
+              animate={{ pathLength: progressRatio }}
+              transition={reduceMotion ? { duration: 0 } : springs.surface}
+            />
+          </svg>
+          <div className={styles.floatingProgressInner}>
+            <span className={styles.floatingProgressCurrent}>{progressCurrent}</span>
+            <span className={styles.floatingProgressTotal}>/ {progressTotal}</span>
+          </div>
+        </div>
+      </aside>
 
       <section className={styles.flow}>
         {flow.map((step, index) => {
@@ -143,7 +227,7 @@ export default function Quiz() {
               ? runtime.trunkAnswers[step.question.id]
               : runtime.branchAnswers[step.question.id];
           const resolved = resolveQuestionContent(step.question, runtime.routing);
-          const answered = Boolean(stepAnswer) && index < (activeIndex >= 0 ? activeIndex : flow.length);
+          const active = currentStep?.id === step.id;
 
           return (
             <QuestionBlock
@@ -154,7 +238,7 @@ export default function Quiz() {
               prompt={resolved.prompt}
               options={resolved.options}
               answer={stepAnswer}
-              answered={answered}
+              active={active}
               interactive={
                 !isHydratingFromQuery && index <= (activeIndex >= 0 ? activeIndex : flow.length)
               }
