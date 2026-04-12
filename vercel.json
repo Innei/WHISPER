@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/result/:hash*", "destination": "/result-shell" }
+  ]
+}

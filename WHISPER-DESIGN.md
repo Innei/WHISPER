@@ -191,7 +191,307 @@ The double `--space-12` around the monologue is what turns the result page from 
 
 ---
 
-## 5. Layout
+## 5. Quiz scroll flow
+
+### 5.0 Overview
+
+The quiz is a single long page. All questions that have been unlocked live in the DOM simultaneously and scroll as one continuous column. There is no pagination, no card flip, no route change between questions.
+
+### 5.1 Viewport follow
+
+When a question is answered and the next question enters, the page automatically scrolls to bring the new question into view. The scroll is driven by `Element.scrollIntoView({ behavior: 'smooth', block: 'start' })` with a `--space-12` offset from the top edge so the new question does not land flush against the viewport top.
+
+The scroll fires after the new question's entrance spring (`springs.enter`) has started — not after it settles. The two motions overlap: content is rising into position while the viewport is moving toward it. This prevents the visual of content arriving behind the scroll.
+
+The user may scroll freely at any time. If a user scrolls back up to review a previous question, no lock or redirect is applied. The auto-scroll only fires once per new question arrival.
+
+### 5.2 Answered questions remain fully visible
+
+There is no collapse or truncation of answered questions. A user scrolling back up sees the full question prompt and all options, with the selected option's rail at `--ink-100`. This allows reviewing and changing answers without any extra interaction. The page grows longer with each answered question; that is expected and correct.
+
+### 5.3 Spacing between questions
+
+Questions are separated by `--space-6` (40px) of vertical whitespace only. No hairline, no ornament, no rule. The whitespace is the separator. Each question block consists of the prompt followed by its option list, internally spaced at `--space-4` between prompt and options and `--space-3` between individual options.
+
+### 5.4 Active question visual state
+
+At any point there is exactly one active question: the lowest question in the DOM that has not yet been answered. The active question renders at full opacity with `--ink-80` body text — this is the default rendering, no special treatment required.
+
+All questions above the active question (i.e., already answered) render at `opacity: 0.4`. This is applied as a CSS class (`is-answered`) toggled on the question wrapper element. The reduction to `0.4` is intentional and should not be raised — at `0.5` or above the visual separation between past and present weakens to the point of being noise rather than signal. The answered questions are still fully readable at `0.4`; the effect is a gentle recession, not a grayout.
+
+The `is-answered` opacity change is instantaneous (no transition), consistent with the snap rule in §7.1.
+
+---
+
+## 6. Entry page and prologue question
+
+### 6.1 Page top — minimal title entry
+
+The first screen is not a landing page. It carries no hero image, no illustration, no tagline cluster, no call-to-action button. The top of the page holds two elements only:
+
+```
+晚风集          48px, --font-prose, --ink-100, --lh-tight
+二十四种独处     --text-sm, --font-prose, --ink-60, --lh-normal
+```
+
+`晚风集` uses a one-off size of **48px** — the only place in the product where the type scale is exceeded. This is intentional: at 36px the title reads as a heading; at 48px it reads as the name of a book on its cover. The size is not added to the token scale; it is a hardcoded exception local to this one element.
+
+These two lines are separated by `--space-2` and sit above the prologue question at a distance of `--space-8`. They scroll away with the page and do not persist as a header.
+
+There is no WHISPER logotype, no version number, no language switcher, no navigation of any kind on this screen.
+
+### 6.2 First-paint entrance — choreographed sequence
+
+The entry page has the only choreographed motion sequence in the product. Everything else in WHISPER either snaps or uses `springs.enter`; the entry page is the one place where time is deliberately staged.
+
+```
+0ms      Whole page fades in: opacity 0→1, y 8px→0, 420ms ease-out
+420ms    「晚风集」and 「二十四种独处」have settled
+500ms    Title rule begins extending from center outward (550ms, ease-in-out)
+1020ms   Epigraph fades in: opacity 0→1, 280ms ease-out
+1050ms   Title rule settled
+1220ms   Prologue question enters via springs.enter
+```
+
+**Title rule.** A single horizontal hairline, `1px`, `--ink-40`, total width `112px`, centered below「晚风集」and above「二十四种独处」with `--space-2` clearance on each side. It extends via `scaleX: 0 → 1` with `transform-origin: center` — both halves grow outward simultaneously from the midpoint. At 112px total it stops well short of the column edges; it reads as a mark, not a separator.
+
+The rule exists only on the entry page. It does not reappear on the quiz page or result page. Once the user scrolls past the title block it is gone.
+
+The 80ms gap between page settle (420ms) and rule start (500ms) is intentional — the title needs to be perceptibly still before the line begins, but the overall sequence should not idle. The epigraph begins just before the rule fully settles; this slight overlap keeps the opening brisk while preserving the sense that the line is a consequence of the title's weight rather than an unrelated effect.
+
+The sequence fires once on load and never repeats. There is no replay, no re-trigger on route change.
+
+### 6.3 Prologue question — epigraph + prompt
+
+Before the prologue question prompt, there is a single short epigraph: one or two lines, `--text-sm --ink-60 --lh-prose`, italic, separated from the question prompt by `--space-6`.
+
+The epigraph's job is to set the user's internal register before they answer a single question. It does not introduce the test, explain how scoring works, or offer reassurance. It says one true thing — the kind of thing that is only said quietly, to someone who is already paying attention. The exact wording is a copy decision deferred to the writing phase. The tonal range is open: it can be a statement, a question, or an observation. The one constraint is that it must not explain itself.
+
+Examples of the register (not final copy):
+
+> *有些状态你没跟任何人说过。*
+> *你最近有没有一种感觉，说不清楚，但一直在。*
+> *今晚你一个人的时候，你在想什么。*
+
+The question prompt itself uses `--text-base`, same as all main-line questions. The option list is structured identically to main-line options (left rail, `--space-3` between rows).
+
+The routing decision made by the prologue question (`sunday / latenight / morning / afterdinner`) is never shown to the user. The option labels are situation descriptions in plain prose; the routing label is an implementation detail that lives only in code.
+
+The question prompt itself uses `--text-base`, same as all main-line questions. The option list is structured identically to main-line options (left rail, `--space-3` between rows).
+
+The routing decision made by the prologue question (`sunday / latenight / morning / afterdinner`) is never shown to the user. The option labels are situation descriptions in plain prose; the routing label is an implementation detail that lives only in code.
+
+### 6.3 Transition to first main-line question
+
+When the prologue question is answered, the first main-line question enters using `springs.enter` — the same entrance as every subsequent question. There is no special weight or ceremony for this transition. The test beginning is communicated by the arrival of the first numbered question, not by a visual flourish.
+
+---
+
+## 7. Result page
+
+### 7.1 Element order
+
+The result page renders all elements into the DOM at once on route entry. There is no scroll-triggered loading. The entry sequence is controlled entirely by staggered `springs.enter` (§10.2). Document order is:
+
+```
+TYPE NAME + CODE          enters first
+HOOK LINE                 +80ms
+MONOLOGUE — paragraph 1   +160ms
+MONOLOGUE — paragraph 2   +240ms
+MONOLOGUE — paragraph 3   +320ms   (if present)
+MONOLOGUE — paragraph 4   +400ms   (if present)
+BLOCK CARDS               +480ms   (all three enter together, not staggered individually)
+INK LINES                 +560ms
+CONDITIONAL BLOCKS        +640ms   (if present — drift note / hidden-face note / reincarnation line)
+```
+
+The stagger base is **80ms per step**. If the monologue has only two paragraphs the total span is shorter; the ink lines and conditional blocks simply shift earlier. The total stagger span from first to last element is always under 700ms.
+
+### 7.2 Monologue paragraphs enter individually
+
+The monologue is split at paragraph boundaries before the stagger is applied. Each paragraph is an independent Motion-animated node with its own `springs.enter` entrance. This means the reader experiences the monologue arriving in pieces — the first line settles before the second begins — which reinforces the reading mode WHISPER wants: slow, personal, not scanned.
+
+The split happens at render time from the prose string. Paragraphs are separated by a blank line in the source copy. If the copy editor writes the monologue as a single paragraph it will enter as a single block; the design assumes 2–4 paragraphs for a typical monologue.
+
+### 7.3 Ink lines — no animation
+
+The ink lines (`InkLines` component, §12) enter at their stagger slot with `springs.enter` on the container — `opacity` and `y` — but the strokes themselves do not animate. They do not draw from left to right, do not fade in individually, do not grow. When the container settles, the four lines are already fully drawn. This is stated explicitly in 设计文档 §6.4 and repeated here as a hard rule: **the strokes are static**.
+
+### 7.4 Conditional blocks
+
+Conditional blocks (drift note, hidden-face note, reincarnation line) enter at the same stagger slot regardless of which combination is present. If none are present, the stagger simply ends at the ink lines. If all three are present, they enter as a group at `+640ms` — they are not staggered relative to each other.
+
+The reincarnation line is preceded by a dashed hairline (§9.3) and `--space-12` of air above it. This breathing room is part of its DOM structure, not added by the stagger; it is present from the moment the element is in the DOM, before the spring fires.
+
+---
+
+## 8. Share card
+
+### 8.1 Generation — client-side canvas, no server
+
+The share card is generated entirely in the browser using the Canvas API. There is no server-side rendering, no `@vercel/og`, no CDN-hosted image. This is consistent with WHISPER's privacy principle (设计文档 §6.5.1): the server knows nothing. The card is produced at share time, held in memory as a data URL, and presented to the user via a modal.
+
+The user flow is: tap share → modal opens → canvas renders → user sees the card with a download button and a "copy link" button. The modal is `PageFrame`-styled (same paper color, same padding) and contains only the card image and the two actions. There is no animation on the modal itself — it appears instantaneously, consistent with the snap rule (§10.1).
+
+### 8.2 Card elements and layout
+
+Canvas size: **1080 × 1080px** (square, optimized for WeChat Moments and Xiaohongshu). Background: `--paper` (`#F5F2EC` day / `#14120E` night — read from the active face at generation time).
+
+Element layout from top, all horizontally centered:
+
+```
+[top margin: 120px]
+TYPE CODE          Cormorant Garamond, 72px, --ink-100, letter-spacing 0.1em
+TYPE NAME          Noto Serif SC, 36px, --ink-80
+[gap: 80px]
+HOOK LINE          Noto Serif SC, 28px, --ink-60, italic, max-width 640px, centered
+[gap: 96px]
+INK LINES          redrawn on canvas, centered, track width 320px
+[gap: 96px]
+QR CODE            160×160px, --ink-100 on --paper, no border
+COLOPHON           Noto Serif SC, 22px, --ink-60, "晚风集" centered below QR
+[bottom margin: 120px]
+```
+
+Font rendering on canvas uses the same loaded webfont faces (already in memory from the page). No additional font requests are made at card generation time.
+
+### 8.3 Ink lines on canvas
+
+The four ink lines are redrawn natively on canvas — not screenshotted from the SVG. The geometry follows §8.4 (same formula, same track width scaled to 320px for the larger canvas). Line weight is scaled proportionally: `--line-weight-hi` maps to `4px` and `--line-weight-lo` to `1.5px` at this canvas size. Lines are centered horizontally within their track. All four tracks are stacked vertically with `24px` between them, same center-aligned arrangement as the result page.
+
+### 8.4 QR code
+
+Generated client-side using a QR library (e.g. `qrcode` npm package). The encoded URL is the share link for the current result (`/result?c=<ciphertext>`). QR module color: `--ink-100`. Background: `--paper`. No border, no quiet zone padding beyond what the QR spec requires. Size on canvas: **160×160px**.
+
+### 8.5 What is not on the card
+
+The monologue is not on the card. The three block cards are not on the card. The user's answer pattern is not on the card. The card is a door, not a room — its only job is to make someone want to open the link.
+
+---
+
+## 9. Ink line geometry
+
+### 9.1 Formula
+
+Each of the four lines occupies a fixed horizontal track. The stroke length within that track is:
+
+```
+stroke_length = (score_normalized × 0.6 + 0.2) × track_width
+```
+
+`score_normalized` is a value in `[0, 1]` derived from the dimension score (see 开发文档 for the exact mapping). The formula guarantees that a minimum score still shows a visible stub (`0.2 × track_width`) and a maximum score never fills the whole track (`0.8 × track_width`). This keeps every line legible without ever looking like a progress bar at either extreme.
+
+### 9.2 Track width and sizing
+
+On the result page the track width is `--space-16` (128px). On the share card canvas the track width is 320px (scaled proportionally to the larger canvas). No other sizes exist.
+
+### 9.3 Alignment
+
+All four lines are **center-aligned within their track** — each stroke is centered on the track's midpoint. The tracks themselves are stacked vertically with `--space-3` (16px) between them on the result page and 24px on the share card canvas. The four-line group as a whole is horizontally centered within the prose column.
+
+Left-alignment is not used. Center-alignment was chosen because WHISPER's lines are not rankings or comparisons — they are four independent readings, and centering treats them as such. Left-alignment would imply a shared baseline of "zero" which reintroduces the scale logic the design deliberately avoids.
+
+### 9.4 Line weight
+
+Two weights, used to distinguish the dominant pole from the secondary:
+
+```
+--line-weight-hi   2px   the stroke itself
+--line-weight-lo   1px   the remainder of the track (shown as a faint ghost)
+```
+
+The ghost track (full track width at `--line-weight-lo` in `--ink-20`) is always drawn first, then the stroke on top. This gives spatial context without introducing numbers or labels. The ghost is visible but recessive; at `--ink-20` it barely reads as a mark.
+
+---
+
+## 10. Share modal
+
+### 10.1 Trigger and structure
+
+The share modal is opened by a single share action on the result page — a plain text link (`分享`, `--text-sm --ink-60`) placed below the conditional blocks, separated by `--space-8`. There is no icon, no button chrome. Tapping it opens the modal instantaneously (snap, no spring entrance).
+
+The modal consists of two layers: a backdrop and a content panel.
+
+**Backdrop:** `--ink-20` at `0.6` opacity, covering the full viewport. Tapping the backdrop closes the modal.
+
+**Content panel:** centered, `--paper` background, `--page-padding-x` horizontal padding, `--space-8` vertical padding. Contains the card preview image (generated canvas, displayed as `<img>`), a download button, a copy-link button, and a close glyph (`×`) in the top-right corner at `--text-sm --ink-60`. Both the backdrop tap and the `×` close the modal.
+
+The `×` is the only close affordance with a visible label. Its hit target is `44×44pt` via padding. There is no "close" text label alongside it — the `×` is sufficient and adding a label would make it read as a button, which it is not.
+
+### 10.2 Actions
+
+**Download:** saves the canvas as a PNG to the user's device via an `<a download>` trigger. Label: `保存图片`, `--text-sm --ink-80`. No confirmation, no toast, no feedback animation — the browser's native save behavior is the feedback.
+
+**Copy link:** copies the share URL (`/result?c=<ciphertext>`) to the clipboard. Label changes from `复制链接` to `已复制` for 1500ms then reverts. This is the only place in the product where a label changes state — the revert is instantaneous (snap), not animated.
+
+Both actions are plain text, left-aligned, separated by `--space-4`. Neither has button chrome.
+
+### 10.3 Backdrop and snap rule
+
+The backdrop appears and disappears instantaneously — no fade in, no fade out. This is consistent with the snap rule (§13.1): the backdrop is an interaction state change, not a content entrance. The content panel inside the modal also appears and disappears instantaneously.
+
+---
+
+## 11. Error states
+
+### 11.1 One rule
+
+When something fails, the space where content would have appeared shows one honest sentence in `--text-sm --ink-60`, ending with a period. The sentence replaces the content in-place — no modal, no toast, no navigation away from the current page.
+
+Examples:
+
+```
+字体加载失败，请刷新页面。          (font load timeout)
+无法生成分享图片。                   (canvas generation failure)
+上次的结果读取失败，已跳过连线。      (localStorage read error)
+```
+
+The sentence is written in the same voice as the product — flat, without apology, without exclamation. It does not say "出错了！" or "网络异常，请检查连接后重试"。
+
+### 11.2 Silent degradation where possible
+
+If a non-critical element fails to load or render, it is omitted without notice. Specific cases:
+
+- **Font load timeout (>3s):** the page renders in the serif fallback chain. No notice is shown. The layout is designed to be tolerant of fallback metrics (§15.4).
+- **localStorage unavailable:** the reincarnation note is silently omitted. The result page renders without it. No notice.
+- **QR code generation failure:** the QR slot in the share card is left blank (white square). The download and copy-link actions still work. No notice.
+
+The threshold for showing a sentence is: *would the user notice something is missing without being told?* If yes, say one sentence. If no, say nothing.
+
+---
+
+## 12. Components — only the ones that exist
+
+**`PageFrame`** — single-column container, supplies `--page-padding-x`, constrains content to `--measure-prose`, applies first-paint opacity fade.
+
+**`ProseBlock`** — a paragraph of body prose. Accepts plain text only; no nested components, no inline styles. Applies `--text-lg --lh-prose --ink-80 --font-prose`.
+
+**`Question`** — renders a prompt (`--text-base --ink-80`) and a list of `Option`s, separated by `--space-4`. Accepts an `isAnswered` boolean that applies the `opacity: 0.4` recession class (§5.4).
+
+**`Option`** — a row with left rail, per §11.1. Its entire API is `{ label, selected, onSelect, disabled? }`. There is no icon slot, no helper-text slot, no badge slot.
+
+**`InkLines`** — the four-line visualization from 设计文档 §6.4. Pure static SVG; no hover, no click, no tooltip. Dimensions follow `--line-weight-hi`, `--line-weight-lo` from the tokens layer. Stroke is `currentColor`.
+
+**`TypeMark`** — the four-letter type code. Uses `--font-mark --text-3xl --ink-100 --lh-tight`.
+
+**`ReincarnationNote`** — the single line of copy connecting the previous result to the current one. `--text-sm --ink-60`, italic, preceded by a dashed hairline and `--space-12` of air.
+
+**`ShareModal`** — the share card modal (§10). API: `{ ciphertext, typeName, typeCode, hookLine, dimensionScores, isOpen, onClose }`. Internally manages canvas generation, download, and copy-link state. The modal backdrop and content panel are both part of this component; nothing outside it knows about the modal's open/closed state except the result page that owns `isOpen`.
+
+**`QRCode`** — client-side QR code generator, used exclusively inside `ShareModal`. API: `{ url, size, foreground, background }`. Renders to an offscreen canvas and exposes the image data to the parent. No visible output of its own — it is a data primitive, not a UI primitive.
+
+The following components **do not exist** and proposals to add them should be treated as proposals to change the product, not the design system:
+
+```
+Button · Card · Dialog · Toast · Snackbar · Tooltip
+Alert · Banner · Badge · Chip · Tag · Pill · Avatar
+Tabs · Accordion · Stepper · ProgressBar · Skeleton
+Sidebar · Drawer · Popover · Dropdown · Select · Autocomplete
+```
+
+---
+
+## 13. Layout
 
 ### 5.1 One column, narrow measure
 
@@ -212,7 +512,7 @@ The page has no top navigation bar. The page has no persistent "home" button in 
 
 ---
 
-## 6. Edges and elevation
+## 14. Edges and elevation
 
 ### 6.1 Radius — 0 or 2
 
@@ -238,42 +538,72 @@ Borders are used sparingly, almost exclusively as 1 px rails on the left edge of
 
 ---
 
-## 7. Motion
+## 15. Motion
 
-### 7.1 One permitted transition
+### 7.1 The two-tier rule
 
-WHISPER permits exactly one property to animate: `opacity`. Nothing else. Not `transform`, not `background-color`, not `color`, not `width`, not `height`, not `filter`, not `box-shadow`, not `border-color`.
+WHISPER draws a hard line between two kinds of motion:
 
-```
---motion-fade-duration   400ms
---motion-fade-easing     ease-out
-```
+**Tier 1 — content entrance.** When a new piece of content arrives in the DOM for the first time — a question, a result paragraph, a block card — it may animate using `transform` and `opacity` together, driven by a physics spring via Motion (`motion/react`). This is the only context where `transform` is permitted.
 
-This is enforced by a single global rule in `tokens.css.ts`:
+**Tier 2 — interaction state changes.** Everything else snaps. Selecting an option, focusing a row, switching the rail from `--ink-20` to `--ink-100` — all of these are instantaneous. The ink-on-paper metaphor requires that state changes not be cushioned: when you mark a line, the mark is there immediately.
+
+The consequence: `transition` and `animation` in CSS are never used for `transform`. Spring-driven entrance is handled entirely by Motion. CSS handles only `opacity` for the first-paint fade (§7.2).
+
+The global CSS rule that enforces interaction snapping remains:
 
 ```
 * { transition-property: opacity; transition-duration: 400ms; transition-timing-function: ease-out }
 ```
 
-The unusual global selector is load-bearing. Even if a component author writes `transition: background 200ms`, the global selector will override `transition-property` back to `opacity` and the background change will not animate. This is exactly the intent: state changes on WHISPER **snap**. The ink is already dry.
+Any `transform` that Motion writes to a DOM node during entrance bypasses this rule; any `transform` that CSS would write via `transition` is correctly blocked by it.
 
-### 7.2 The one fade
+### 7.2 Spring vocabulary
 
-The only place the 400 ms fade is actually observed is on first paint, and only there. The root element starts at `opacity: 0` and transitions to `1` once the prose webfont has loaded and the initial content is in the DOM. The effect is not "a product loading in" — the intended reading is "ink soaking into the page." The user should not consciously notice it; they should only feel that the first screen did not stutter.
-
-There is no page-transition animation between `/`, `/quiz`, and `/result`. Route changes are instantaneous. A hover state on a selectable row produces no visual change *at all* — interaction is communicated at click time, not at hover time, via the option rail's ink stop (§8.1).
-
-### 7.3 Reduced motion
+Two named springs. Both are soft relative to typical UI springs — WHISPER content should feel like something settling, not something bouncing.
 
 ```
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+--spring-enter    stiffness: 100, damping: 18, mass: 1
+                  use: questions entering the scroll flow, result-page sections
+--spring-surface  stiffness: 260, damping: 22, mass: 1
+                  use: the "说不出" sink-and-return gesture only
 ```
 
-Applied globally. The first-paint fade disappears along with everything else. The page simply appears, which is, if anything, more in keeping with the product's voice than the fade itself.
+**`--spring-enter`** is the quieter of the two. It is slightly underdamped — content overshoots by roughly one pixel before settling. The overshoot is deliberate: it gives weight to the arrival without drawing attention to itself. The y-offset at entrance is `16px` (moving upward into position). Opacity travels from `0` to `1` over the same duration the spring takes to settle (~320 ms at these parameters).
+
+**`--spring-surface`** is used only for the "说不出 / I cannot say" tap response, where the entire question block sinks 6 px and returns. It is faster and crisper because it represents a physical press, not an arrival.
+
+These parameter values are provisional. The names are not. Code must reference them by name (`springs.enter`, `springs.surface`) so that tuning happens in one place.
+
+### 7.3 Entrance rules
+
+**Questions** in the scroll-reading flow do not pre-render and wait. Each question enters when the previous question's answer is committed — it arrives from `y: 16` to `y: 0` with `springs.enter`. Questions that have already been answered and are scrolled back into view do not re-animate; they are static.
+
+**Result page** sections — type name, monologue paragraphs, ink lines, block cards, reincarnation note — enter with staggered `springs.enter`. The stagger delay between items is `80ms`. The type name enters first; subsequent items follow in document order. The total stagger span across all items should not exceed ~600 ms.
+
+**"说不出" tap response** — on selecting the "cannot say" option, the question block animates `y: 0 → 6px → 0` using `springs.surface`. The option rail still snaps to `--ink-100` on the same frame; the spring affects only the question block's vertical position, not its visual state. The intended reading is: *this question did not land*.
+
+**No other component has an entrance animation.** The page frame, the progress line, the hairlines, the ink-line SVG — all of these appear without motion.
+
+### 7.4 The first-paint fade
+
+The root element starts at `opacity: 0` and transitions to `1` via the CSS rule in §7.1 once the prose webfont has loaded and the initial content is in the DOM. This is a CSS `opacity` transition, not a Motion spring. Duration: 400 ms, `ease-out`. The intended reading is "ink soaking into the page," not "a product loading."
+
+There is no page-transition animation between `/`, `/quiz`, and `/result`. Route changes are instantaneous.
+
+### 7.5 Reduced motion
+
+```
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important }
+}
+```
+
+When `prefers-reduced-motion: reduce` is active, Motion's `useReducedMotion()` hook must be read at the top of every component that uses `springs.enter` or `springs.surface`. If it returns `true`, the animation is skipped — the element is rendered at its final position with `opacity: 1` immediately. No fallback "gentler" animation is substituted; the element simply appears. This is consistent with the product's voice and requires no additional design work.
 
 ---
 
-## 8. Interaction and accessibility
+## 16. Interaction and accessibility
 
 WHISPER is allowed to forbid color, forbid motion, and forbid chrome. It is **not** allowed to forbid accessibility. Quiet is a virtue; arrogant is not, and those two things are not far apart.
 
@@ -330,42 +660,11 @@ Self-hosted font subsets are already small, but if the browser asks for reduced 
 
 ---
 
-## 9. Components — only the ones that exist
-
-WHISPER's component vocabulary is intentionally small. Adding a component to this list requires a justification written into this document; removing a component does not.
-
-**`PageFrame`** — single-column container, supplies `--page-padding-x`, constrains content to `--measure-prose`, applies first-paint opacity fade.
-
-**`ProseBlock`** — a paragraph of body prose. Accepts plain text only; no nested components, no inline styles. Applies `--text-lg --lh-prose --ink-80 --font-prose`.
-
-**`Question`** — renders a prompt (`--text-base --ink-80`) and a list of `Option`s, separated by `--space-4`.
-
-**`Option`** — a row with left rail, per §8.1. Its entire API is `{ label, selected, onSelect, disabled? }`. There is no icon slot, no helper-text slot, no badge slot.
-
-**`InkLines`** — the four-line visualization from 设计文档 §6.4. Pure static SVG; no hover, no click, no tooltip. Dimensions follow `--line-height`, `--line-weight-hi`, `--line-weight-lo` from the tokens layer. Stroke is `currentColor` so the component inherits `--ink-80` (or `--ink-100` where contrast allows) from its parent and the night face flips correctly.
-
-**`TypeMark`** — the four-letter type code. Uses `--font-mark --text-3xl --ink-100 --lh-tight`.
-
-**`ReincarnationNote`** — the single line of copy that connects the previous result to the current one. `--text-sm --ink-60`, italic, preceded by a dashed hairline and `--space-12` of air.
-
-The following components **do not exist** and proposals to add them should be treated as proposals to change the product, not the design system:
-
-```
-Button · Card · Modal · Dialog · Toast · Snackbar · Tooltip
-Alert · Banner · Badge · Chip · Tag · Pill · Avatar
-Tabs · Accordion · Stepper · ProgressBar · Skeleton
-Sidebar · Drawer · Popover · Dropdown · Select · Autocomplete
-```
-
-Each of these would be useful in a different product. None of them is useful in this one. Most of them exist because they make information denser or make interaction more discoverable, and WHISPER is fighting on the opposite side of both of those fights.
-
----
-
-## 10. Enforcement
+## 17. Enforcement
 
 Design rules that are not enforced are design suggestions. WHISPER's token system is small enough that a handful of Stylelint rules can physically prevent every violation listed in this document.
 
-### 10.1 Stylelint rules
+### 17.1 Stylelint rules
 
 ```
 declaration-strict-value: [
@@ -376,11 +675,11 @@ declaration-strict-value: [
 
 Every one of those properties must reference a token via `vars.*` — literal hex values, literal `rgb(...)` calls, literal font names, and literal radius values all fail the build. The allowlist is `vars` only.
 
-### 10.2 TypeScript-level enforcement
+### 17.2 TypeScript-level enforcement
 
 Because WHISPER uses vanilla-extract (开发文档 §1.5), the token layer is TypeScript. `vars.color.ink` is a real symbol with a real type. Renaming a token at the contract is a type error everywhere it is used, and adding a token that is not in the contract is also a type error. This is stronger than any Stylelint rule and is the main reason 开发文档 §1.1 picked vanilla-extract over Tailwind.
 
-### 10.3 Review checklist
+### 17.3 Review checklist
 
 When reviewing a PR that touches visual code, apply these five questions. If any answer is "yes," the PR is not ready.
 
@@ -388,20 +687,28 @@ When reviewing a PR that touches visual code, apply these five questions. If any
 2. Does this change introduce a new `transition` on any property other than `opacity`?
 3. Does this change introduce a `box-shadow`, a `border-radius > 2px`, or a `background-image` gradient?
 4. Does this change use a font family other than the two declared in §3.1?
-5. Does this change add a component from the forbidden list in §9?
+5. Does this change add a component from the forbidden list in §12?
 
 A sixth question, softer but worth asking: *does the result of this change look more like a product than it did before?* If yes, it is probably wrong regardless of whether it violates a specific rule.
 
 ---
 
-## 11. Open questions
+## 18. Mobile breakpoint
 
-These are decisions deferred until they become blocking. Listing them here so the next contributor does not have to rediscover them.
+At widths below `--measure-tight` (`28em` / ~448px), `--page-padding-x` compresses to `20px` via `clamp`. At widths below **360px**, `--text-lg` drops from `18px` to `17px` to maintain the ~24-character-per-line reading rhythm. This is the only responsive type adjustment in the system.
 
-**Ink-line geometry.** The exact length mapping from a dimension score to a line length has not been specified. 设计文档 §6.4 forbids numbers, scales, and legends, but does not fix the minimum and maximum stroke lengths. Provisional guidance: each of the four lines occupies a fixed horizontal track of width `--space-16` (128 px), and the actual stroke length within that track is `(score_normalized × 0.6 + 0.2) × track_width`, so that even a zero score still shows a visible stub and a maximum score never fills the whole track. This should be settled before the first result page ships.
+```css
+@media (max-width: 360px) {
+  :root { --text-lg: 17px; }
+}
+```
 
-**Mobile breakpoint.** At widths below `--measure-tight`, `--page-padding-x` compresses to `20px` via `clamp`, but the prose measure is not further adjusted. There may be a case for dropping `--text-lg` from 18px to 17px on very narrow screens (< 360 px) to keep the 24-character-per-line reading rhythm. Needs device testing.
+No other token changes at this breakpoint. The prose measure, line height, and spacing scale remain fixed. At 360px and below the layout is already at minimum padding; the one-pixel font reduction is the only concession made to very narrow viewports.
 
-**Share image.** When a user shares a result, the target platforms (WeChat, Weibo, Xiaohongshu) expect an image preview. An image preview of WHISPER risks translating the system back into a "card." Whether to generate one at all — and if so, whether it should be a static server-side rendering of the result page or a dedicated share-card artwork — is unresolved. The fallback is a plain-text share with a link, which is acceptable.
+---
 
-**Illustration.** WHISPER may eventually want a single editorial illustration per type. If so, the illustration must obey the same ink/paper vocabulary — monochrome, no tonal gradients beyond two grays, no rendered 3D lighting. A plate from a woodblock print is closer to the target than any current web-illustration style. This is deferred until the core product is shipped.
+## 19. Illustration
+
+Each type will eventually have one editorial illustration — one per 32 types (16 face + 16 hidden). Illustrations are deferred until after the core product ships.
+
+The only constraint recorded here: **illustrations must be compatible with the ink-on-paper vocabulary**. Monochrome. No tonal gradients beyond two grays. No rendered 3D lighting. The style, medium, and exact visual treatment are left open for the illustration phase. The constraint exists to prevent illustrations from importing a visual register that contradicts the rest of the system — not to prescribe a specific technique.
