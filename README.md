@@ -1,52 +1,116 @@
-# WHISPER
+# 晚风集 · 二十四种独处
 
-WHISPER is a React Router v7 single-page personality reading experience. Product copy lives in the `WHISPER-*.md` source documents at the repository root; application code lives under `app/`.
+> 一个测「最近的你」的状态人格测试。
 
-## Stack
+---
 
-| Item     | Value                                                         |
-| -------- | ------------------------------------------------------------- |
-| Router   | React Router v7 (`ssr: false`)                                |
-| Bundler  | Vite 8                                                        |
-| Styling  | vanilla-extract                                               |
-| State    | Zustand                                                       |
-| Motion   | Motion                                                        |
-| Fonts    | `@fontsource/noto-serif-sc`, `@fontsource/cormorant-garamond` |
-| Language | TypeScript                                                    |
+## 它是什么
 
-## Commands
+**晚风集** 是一本不会出声的小册子。你翻开它，回答一些关于最近的问题，然后它会还给你一段只关于此刻的独白——不是标签，不是分数，只是一个安静的描述：你最近像是哪一种天气、哪一个角落、哪一种说不出口的状态。
 
-```bash
-pnpm install
-pnpm dev
-pnpm build
-pnpm typecheck
-pnpm start
-```
+它由 **1 道前置题 + 20 道主线题 + 10–20 道条件分支题** 组成，总共约 **30–40 题**。题目混合了情境、意象和补全三种体裁，像聊天一样一页一页往下走。
 
-## Fonts
+作答结束后，你会得到一个 **四字母代号** 和一段 **150 字左右的主独白**，以及三个小注脚：此刻适合做的一件小事、最近可能在回避的一件事、如果你是一本书今天翻到了哪一页。
 
-The project treats the published npm packages themselves as the final font source. No custom subset build step remains:
+---
 
-| Package                          | Usage                                          |
-| -------------------------------- | ---------------------------------------------- |
-| `@fontsource/noto-serif-sc`      | Chinese prose family (`400`, `500`)            |
-| `@fontsource/cormorant-garamond` | Mark family for four-letter type codes (`400`) |
+## 它为什么存在
 
-The font CSS is imported once from [app/root.tsx](/Users/innei/git/innei-repo/SWIPER/app/root.tsx:1). Vite then bundles the referenced `woff` / `woff2` assets directly from `node_modules` during `pnpm build`.
+市面上的人格测试大多在解决同一个问题：**给你一个标签，让你发朋友圈。**
 
-## Deployment
+它们的语法是断言式的——「你就是这样」「你最配 XX」。这很高效，但副作用是把人简化成了一个符号。
 
-For Vercel, keep the build command as `pnpm build`. No external font URL, no font generation step, and no extra build-time environment variable is required.
+**晚风集想做的不一样。**
 
-## Source of Truth
+它承认三件事：
 
-| Document                 | Responsibility                                                        |
-| ------------------------ | --------------------------------------------------------------------- |
-| `WHISPER.md`             | Product brief and tone                                                |
-| `WHISPER-DESIGN.md`      | Visual contract                                                       |
-| `WHISPER-DEV.md`         | Engineering specification                                             |
-| `WHISPER-QUESTIONS.md`   | Routing question, trunk questions, branch questions, routing variants |
-| `WHISPER-MONOLOGUES.md`  | Personality monologues                                                |
-| `WHISPER-BLOCKS.md`      | Personality block copy                                                |
-| `WHISPER-TRANSITIONS.md` | Quiz transition copy                                                  |
+1. **人是流动的。** 同一个人半年后再测，结果很可能不一样。这不是 bug，这是功能。
+2. **有些问题当下就是答不出来的。** 说不清、不想说、只是看到了——这些不是「无效作答」，它们本身就是一种答案。
+3. **不是所有状态都愿意被说出口。** 藏起来的那一部分，往往才是真正的底色。
+
+所以晚风集不喊、也不断言。它用低于日常对话的音量说话，像一个人在深夜里对自己的另一部分小声讲一件事。一份读完会让人安静下来的结果页，比一份让人想立刻发朋友圈的结果页，更接近它想做的事。
+
+---
+
+## 它怎么工作
+
+### 四大维度
+
+测试从四个最基础的内在体验出发，交叉出你的状态坐标：
+
+| 维度 | 两端 | 它在问什么 |
+|------|------|-----------|
+| **光影** | 光 / 影 | 最近你愿意抬头看天吗？ |
+| **近远** | 近 / 远 | 最近你想和人更近还是更远？ |
+| **动静** | 动 / 静 | 最近你是往前走还是想歇？ |
+| **温冷** | 温 / 冷 | 最近你怕冷吗？ |
+
+四个字母组合成你的坐标，比如 `LFMW`（晚风）、`SNQC`（雾）、`SFMC`（北风）——**这些都是可以被拍成照片的名词。**
+
+### 显面与隐面
+
+除了四维坐标，测试还藏着一层 **「显 / 隐」** 的判定：
+
+- **显面**：你答得相对完整，结果是一个四字母坐标，像一张地图上的点。
+- **隐面**：你选了太多次「这个问题我暂时答不出来」，测试会认为你最近有一些不想交出去的部分。这时你会落到一个 **独立的隐面代号** 里，比如 `MOTH`（飞蛾）、`RUST`（锈）、`LAMP`（忘关的台灯）。
+
+隐面不是显面的「弱化版」，而是另一套命名体系。如果说显面是「你在坐标上的位置」，隐面就是「一个只在凌晨四点出现的词」。
+
+### 三种「非典型」答法
+
+这是晚风集的心脏。
+
+大部分测试对「答不出来」的处理很粗暴：要么强迫选一个，要么合并成一个「跳过」。晚风集认为被动至少有三种面貌，它们的语义完全不同：
+
+- **藏**：「这个问题我暂时答不出来。」——心里有答案，但不愿意交出来。它会增加隐面触发几率。
+- **放**：「什么也没做，只是看到了。」——看到了，心里有一下，但允许它过去。这是一种真实的答案，不是冷漠。
+- **晃**：「都可以，我也不知道。」——心里没有锚点。它不会触发隐面，但如果你晃太多次，结果页会追加一行小注脚：「有些日子人就是没有锚点，像一条船在内湖里轻轻晃。」
+
+用户不需要知道这些机制的存在。但他们在答题时会感觉到：**任何一种当下的心情，都真的有一个选项装得下。**
+
+### 结果页：头固定，里流动
+
+- **头（类型名 + 代码）是相对固定的。** 一个人半年内重测，大概率会落在同一类或相邻类。这保证了「我是晚风」这句话可以和朋友对号入座。
+- **里（独白 + 注脚）是每次生成的。** 同样测出「晚风」，这次读到的可能是「有点累的晚风」，半年后可能是「刚开始变凉的晚风」。
+
+这让晚风集既可以被分享（因为头是稳定的），又每次都有一次性的个人感（因为里是当下生成的）。
+
+### 时间线
+
+如果你半年后再来一次，结果页底部可能会出现一行连线文案，比如：
+
+> *上次你是「月台」，这次你是「晚风」。这几个月，你走过来了一点。*
+
+这条时间线只存在你自己的浏览器里。它不上传服务器，不随分享链接泄露给别人。它是只给你一个人看的。
+
+---
+
+## 你可以怎么用它
+
+- **测一次**，看完结果页，然后关掉。什么都不做也没关系。
+- **收藏链接**，半年后回来重测，看看自己是否变了。
+- **生成分享卡片**，把结果分享给朋友。卡片上只有代号、一句话和四条墨线——没有数字，没有百分比，没有「最佳 CP」。
+
+---
+
+## 一点说明
+
+晚风集不是心理诊断工具，也不是学术量表。它的底色不是判断你「是什么样的人」，而是陪你看一眼「最近是什么样的你」。
+
+可以分享，可以半年后重测，可以什么都不做只是看一眼就关掉。
+
+**它不会攻击你，也不会安慰你。它只是在那里。**
+
+---
+
+## 文档索引
+
+| 文档 | 内容 |
+|------|------|
+| `WHISPER.md` | 产品定稿与语言基调 |
+| `WHISPER-DESIGN.md` | 视觉设计契约 |
+| `WHISPER-DEV.md` | 工程规范 |
+| `WHISPER-QUESTIONS.md` | 前置题、主线题、分支题与变体 |
+| `WHISPER-MONOLOGUES.md` | 人格独白正文 |
+| `WHISPER-BLOCKS.md` | 人格板块文案 |
+| `WHISPER-TRANSITIONS.md` | 测验过渡文案 |
