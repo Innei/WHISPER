@@ -315,8 +315,7 @@ td:first-child { color: var(--ink100); font-family: var(--font-mark); font-size:
       }
     });
 
-    return '<div class="chart"><svg viewBox="0 0 100 200" preserveAspectRatio="none">' + bars + '</svg>' +
-      '<svg style="position:absolute;inset:0" viewBox="0 0 100 200">' + labels + '</svg></div>';
+    return '<div class="chart"><svg viewBox="0 0 100 200" preserveAspectRatio="none">' + bars + labels + '</svg></div>';
   }
 
   function esc(s) {

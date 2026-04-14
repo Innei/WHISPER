@@ -132,7 +132,10 @@ export const close = style({
   display: "grid",
   placeItems: "center",
   color: vars.color.ink60,
-  fontSize: vars.text.sm,
+  fontSize: "24px",
+  lineHeight: 1,
+  background: "transparent",
+  border: "none",
   cursor: "pointer",
   "@media": {
     "(max-width: 639px)": {
