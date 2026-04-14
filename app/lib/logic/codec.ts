@@ -14,9 +14,9 @@ import {
 import { isQuestionStep } from "~/lib/types";
 
 export const TRUNK_COUNT = 20;
-export const BRANCH_SLOT_COUNT = 30;
-export const PLAINTEXT_LENGTH = 52;
-export const CIPHERTEXT_LENGTH = 54;
+export const BRANCH_SLOT_COUNT = 35;
+export const PLAINTEXT_LENGTH = 57;
+export const CIPHERTEXT_LENGTH = 59;
 
 const ROUTING_TO_TOKEN: Record<Routing, string> = {
   sunday: "0",
@@ -30,9 +30,9 @@ const TOKEN_TO_ROUTING = Object.fromEntries(
 ) as Record<string, Routing>;
 
 export const PERM_V1 = [
-  25, 47, 12, 23, 36, 31, 53, 2, 27, 44, 30, 1, 18, 50, 10, 42, 4, 15, 45, 6,
-  38, 22, 49, 43, 40, 33, 46, 37, 26, 16, 52, 51, 39, 7, 3, 35, 28, 41, 17, 5,
-  8, 21, 32, 24, 19, 34, 20, 9, 0, 29, 13, 48, 11, 14,
+  15, 29, 49, 37, 46, 11, 43, 42, 20, 56, 30, 10, 2, 34, 36, 7, 26, 25, 19, 18,
+  45, 38, 40, 28, 44, 13, 5, 35, 33, 55, 51, 57, 1, 48, 4, 14, 53, 47, 9, 39,
+  21, 8, 17, 24, 16, 52, 50, 54, 27, 58, 22, 23, 41, 3, 32, 6, 31, 0, 12,
 ] as const;
 
 export const CHARMAP_V1 = {
@@ -105,8 +105,8 @@ const LEGACY_OMITTED_CHECKSUM_CHARS = [
   "z",
 ] as const;
 const CHECKSUM_PERMUTED_POSITIONS = {
-  high: PERM_V1.indexOf(52),
-  low: PERM_V1.indexOf(53),
+  high: PERM_V1.indexOf(57),
+  low: PERM_V1.indexOf(58),
 } as const;
 
 function serializeAnswer(answer: AnswerCell | undefined) {
@@ -126,6 +126,10 @@ function serializeAnswer(answer: AnswerCell | undefined) {
 }
 
 function buildPlaintext(rawAnswers: RawAnswers) {
+  if (branchSlotIds.length !== BRANCH_SLOT_COUNT) {
+    throw new Error(`Expected ${BRANCH_SLOT_COUNT} branch slots, received ${branchSlotIds.length}.`);
+  }
+
   const trunkTokens = Array.from({ length: TRUNK_COUNT }, (_, offset) =>
     serializeAnswer(rawAnswers.trunk[offset + 1]),
   );

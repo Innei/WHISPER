@@ -55,8 +55,8 @@ function readSection(lines: string[], startIndex: number) {
 }
 
 function toQuestionKind(label: string): QuestionKind {
-  if (label === "情境题") return "situation";
-  if (label === "意象题") return "imagery";
+  if (label.startsWith("情境题")) return "situation";
+  if (label.startsWith("意象题")) return "imagery";
   return "completion";
 }
 
@@ -498,6 +498,8 @@ export interface CompiledWhisperData {
   rationaleByStep: Record<string, Record<number, string>>;
 }
 
+const MAX_BRANCH_SLOT_COUNT = 35;
+
 export function compile(rootDir: string): CompiledWhisperData {
   const questionsSource = readFileSync(resolve(rootDir, "WHISPER-QUESTIONS.md"), "utf-8");
   const monologuesSource = readFileSync(resolve(rootDir, "WHISPER-MONOLOGUES.md"), "utf-8");
@@ -518,21 +520,27 @@ export function compile(rootDir: string): CompiledWhisperData {
   if (parsed.questions.length !== 20) {
     throw new Error(`Expected 20 trunk questions, received ${parsed.questions.length}.`);
   }
-  if (parsed.branches.length > 30) {
-    throw new Error(`Expected at most 30 branches, received ${parsed.branches.length}.`);
+  if (parsed.branches.length > MAX_BRANCH_SLOT_COUNT) {
+    throw new Error(
+      `Expected at most ${MAX_BRANCH_SLOT_COUNT} branches, received ${parsed.branches.length}.`,
+    );
   }
 
-  const reservedBranchSlots = [
-    "__reserved_27",
-    "__reserved_28",
-    "__reserved_29",
-    "__reserved_30",
-  ] as const;
+  const reservedBranchSlots = Array.from(
+    { length: MAX_BRANCH_SLOT_COUNT - parsed.branches.length },
+    (_, index) => `__reserved_${parsed.branches.length + index + 1}`,
+  );
 
   const branchSlotIds = [
     ...[...parsed.branches].map((b) => b.id).sort((a, b) => a.localeCompare(b)),
     ...reservedBranchSlots,
   ];
+
+  if (branchSlotIds.length !== MAX_BRANCH_SLOT_COUNT) {
+    throw new Error(
+      `Expected exactly ${MAX_BRANCH_SLOT_COUNT} branch slots, received ${branchSlotIds.length}.`,
+    );
+  }
 
   const questionsById = Object.fromEntries(
     parsed.questions.map((q) => [q.id, q]),

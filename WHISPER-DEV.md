@@ -513,7 +513,7 @@ export function getPortrait(code: TypeCode): string | undefined {
 app/lib/data/
   dimensions.ts      ← 四大维度定义(设计文档 §2)
   questions.ts       ← 20 道主线题(设计文档 §7.5.1 / §8)
-  branches.ts        ← 20 道分支池(设计文档 §7.5)
+  branches.ts        ← 最多 35 道分支池(设计文档 §7.5,当前 33 道)
   personalities.ts   ← 32 种类型的独白和小板块(设计文档 §5 / §6)
 
 app/lib/logic/
@@ -655,14 +655,14 @@ interface Result {
   driftCount: number;          // 触发漂浮注脚的判据 (>= 5 即追加)
   branchesTriggered: string[]; // 本次实际触发的分支 id(按主线顺序)
   routing: Routing;
-  ciphertext: string;          // 54 字符 ciphertext,写入 prior 存档时直接带上
+  ciphertext: string;          // 59 字符 ciphertext,写入 prior 存档时直接带上
 }
 
 // ═══════ 第四层 · 持久化类型 ═══════
 
 // usePriorStore 的 state,通过 zustand persist 中间件写到 localStorage
 interface PriorRecord {
-  ciphertext: string;  // 上一次结果的 54 字符
+  ciphertext: string;  // 上一次结果的 59 字符
   savedAt: string;     // ISO 8601 时间戳
 }
 
@@ -685,7 +685,7 @@ interface ThemeState {
 function buildTransitionLine(prior: Result, current: Result): string;
 
 // 从 PriorRecord 还原成 Result(内部就是一次 decode + derive)
-// prior 本身不存 Result,只存 54 字符 —— 避免两套派生路径
+// prior 本身不存 Result,只存 59 字符 —— 避免两套派生路径
 function resolvePrior(record: PriorRecord | null): Result | null;
 ```
 
@@ -703,18 +703,18 @@ function resolvePrior(record: PriorRecord | null): Result | null;
 
 ### 3.1 明文格式
 
-编码器先在内部构造一份**明文序列**(plaintext),长度**固定 52 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 30 分支槽位:
+编码器先在内部构造一份**明文序列**(plaintext),长度**固定 57 字符** = 1 版本位 + 1 前置题位 + 20 主线答案位 + 35 分支槽位:
 
 ```
-plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b30>
+plaintext = <version><routing><q1><q2>...<q20><b1><b2>...<b35>
 ```
 
 - `q1..q20`:主线 20 道题的答案,顺序固定,每题一个字符。
-- `b1..b30`:**分支槽**,按分支池 id 字典序固定映射——触发的分支填该分支的答案字符,未触发的分支槽填 `-`。
+- `b1..b35`:**分支槽**,按分支池 id 字典序固定映射——触发的分支填该分支的答案字符,未触发的分支槽填 `-`。
 
-这样任何一次作答都产生同样长度的 52 字符明文,不因触发多少分支而变化。分支池大小固定为 30 道(见设计文档 §7.5.4),这是一个硬上限:如果以后题库扩到 31 道以上分支,就必须做一次明文格式升级,这是目前设计中唯一允许动编码格式的理由。
+这样任何一次作答都产生同样长度的 57 字符明文,不因触发多少分支而变化。分支池大小固定为 35 道(见设计文档 §7.5.4),这是一个硬上限:如果以后题库扩到 36 道以上分支,就必须做一次明文格式升级,这是目前设计中唯一允许动编码格式的理由。
 
-密文长度为 **54 字符**(52 明文 + 2 校验位),见 §3.2。
+密文长度为 **59 字符**(57 明文 + 2 校验位),见 §3.2。
 
 - `version`:1 位字符,当前 `1`。
 - `routing`:1 位字符,前置题选项,`0` = sunday / `1` = latenight / `2` = morning / `3` = afterdinner。
@@ -752,8 +752,8 @@ augmented = plaintext + checksum
 用一个**版本专属的固定置换表** `PERM_V1` 对 `augmented` 做重新排序:
 
 ```ts
-const PERM_V1: readonly number[] = [ /* 固定 54 长整数数组,示例略 */ ];
-// (长度 = 54 = 52 明文 + 2 校验)
+const PERM_V1: readonly number[] = [ /* 固定 59 长整数数组,示例略 */ ];
+// (长度 = 59 = 57 明文 + 2 校验)
 ```
 
 `PERM_V1` 是**冻结**的固定常量,不是随机生成的——它一旦写死就必须保持不变,否则所有旧链接失效。生成这张表的方式:用一个固定种子(如 `whisper-shuffle-seed`)喂给 xorshift 之类的简单 PRNG,跑 Fisher-Yates 洗牌,把结果抄进常量文件。这个过程只做一次。后缀 `_V1` 只是字典里一个冻结标签,不代表"还会有下一个版本"——见 §3.5 的冻结条款。
@@ -789,7 +789,7 @@ const CHARMAP_V1 = {
 ciphertext = CHARMAP_V1.apply( PERM_V1.apply( plaintext + checksum ) )
 ```
 
-ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
+ciphertext 是 59 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。URL 形如 `/result/<ciphertext>`,不需要额外的分隔符或前缀(版本号也被置换/替换了,解码器无法从第 0 位直接读 version——见下)。
 
 ### 3.3 解码管线
 
@@ -797,8 +797,8 @@ ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。UR
 
 1. 反查 `CHARMAP_V1` 把 ciphertext 还原成置换后的明文 + 校验
 2. 反查 `PERM_V1` 还原成原始顺序的 `plaintext + checksum`
-3. 检查长度是否等于 54
-4. 取前 52 位作为 plaintext,最后 2 位作为 checksum
+3. 检查长度是否等于 59
+4. 取前 57 位作为 plaintext,最后 2 位作为 checksum
 5. 对 plaintext 重算 `fnv1a32` 的 base36 校验,和 checksum 对比
 6. 如果校验通过、版本号字段(plaintext[0])等于预期值、routing 字段合法、每题字符都在允许取值集内——**解码成功**,返回结果
 7. 否则路由到温柔提示页:
@@ -813,13 +813,13 @@ ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。UR
 
 | 派生值 | 计算方式 |
 | ------ | -------- |
-| 维度分数 | 遍历 q1..q20 + b1..b20,对每个 `0-9` 和 `s` 类答案查 `question.options[i].scores` 累加 |
+| 维度分数 | 遍历 q1..q20 + b1..b35,对每个 `0-9` 和 `s` 类答案查 `question.options[i].scores` 累加 |
 | 显面 4 字母坐标 | 四个维度的 tie-break 规则(设计文档 §4.2)得出 `LNMW` / `LFQC` / ... |
-| 跳过计数 | 数 q1..q20 和 b1..b20 里 `x` 的个数(分支槽填 `-` 的不算跳过) |
-| 漂浮度 | 数 q1..q20 和 b1..b20 里 `d` 的个数 |
+| 跳过计数 | 数 q1..q20 和 b1..b35 里 `x` 的个数(分支槽填 `-` 的不算跳过) |
+| 漂浮度 | 数 q1..q20 和 b1..b35 里 `d` 的个数 |
 | 显 / 隐 | 跳过计数 ≥ 3 → 隐面,否则显面 |
 | 最终类型代码 | 显面 → 4 字母坐标本身(如 `LFMW`);隐面 → 根据显面坐标查 `HIDDEN_ORIGIN` 反向表得到独立代号(如 `MOTH`) |
-| 触发的分支集合 | 扫描 b1..b20,非 `-` 的槽位对应的分支 id |
+| 触发的分支集合 | 扫描 b1..b35,非 `-` 的槽位对应的分支 id |
 | routing | plaintext[1] 查表 |
 
 ### 3.5 冻结条款(必须遵守,动任何一条都会使所有旧链接失效)
@@ -827,10 +827,10 @@ ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。UR
 1. **主线题目顺序不可重排**,位置 `q1..q20` 的题目固定。
 2. **主线题目不可插入中间**,已冻结的 20 道就是 20 道。
 3. **分支 id 一旦写进分支池就不可重命名**——分支槽按 id 字典序映射,改 id 就会错位。
-4. **分支池大小固定为 30 道**。要新增分支就必须先退休一个,保持总数 30。
+4. **分支池大小固定为 35 道**。要新增分支就必须先退休一个,保持总数 35。
 5. **单题的打分选项(`0-9`)顺序和分数不可调整**,`q7 = 3` 的语义永远不变。
 6. **单题的 `x` / `s` / `d` 选项的存在性不可变更**,因为 `x` 在 q7 里是否合法决定了校验结果。
-7. `PERM_V1`、`CHARMAP_V1`、checksum 算法、明文 52 / 密文 54 长度**全部冻结**。
+7. `PERM_V1`、`CHARMAP_V1`、checksum 算法、明文 57 / 密文 59 长度**全部冻结**。
 8. 如果以后真的需要动上面任何一条,那就是一次**格式迁移**,不是"版本升级"——迁移意味着老链接全部作废,换上一份新的 `/retired` 说明页,不要假装能兼容。
 
 ### 3.6 非典型答法在编码中的可见性
@@ -845,18 +845,18 @@ ciphertext 是 54 字符长,完全由 `CHARMAP_V1` 的目标字符集组成。UR
 // app/lib/logic/codec.ts ——— 编码常量和函数
 
 export const TRUNK_COUNT = 20;
-export const BRANCH_SLOT_COUNT = 30;
-export const PLAINTEXT_LENGTH = 52;   // 1 version + 1 routing + 20 trunk + 30 branch slots
-export const CIPHERTEXT_LENGTH = 54;  // + 2 checksum
+export const BRANCH_SLOT_COUNT = 35;
+export const PLAINTEXT_LENGTH = 57;   // 1 version + 1 routing + 20 trunk + 35 branch slots
+export const CIPHERTEXT_LENGTH = 59;  // + 2 checksum
 
-export const PERM_V1: readonly number[] = [/* 固定 54 长数组 */];
+export const PERM_V1: readonly number[] = [/* 固定 59 长数组 */];
 export const CHARMAP_V1: Readonly<Record<string, string>> = {/* 完整双射,覆盖 plaintext + checksum 可能字符 */};
 export const UNCHARMAP_V1: Readonly<Record<string, string>> = {/* 反向双射 */};
 
 export function fnv1a32(s: string): number { /* 标准 FNV-1a */ }
 
-// 给定一次作答,生成明文(52 字符)。主线答案按题号顺序填 q1..q20,
-// 分支答案按分支池 id 的字典序填 b1..b20,未触发的分支槽填 '-'。
+// 给定一次作答,生成明文(57 字符)。主线答案按题号顺序填 q1..q20,
+// 分支答案按分支池 id 的字典序填 b1..b35,未触发的分支槽填 '-'。
 function buildPlaintext(answers: RawAnswers): string;
 
 // 明文 → ciphertext
@@ -1041,10 +1041,10 @@ export function buildTransitionLine(prior: Result, current: Result): string {
 
 1. 把设计文档 §2 / §3 / §4 翻译成 `app/lib/data/dimensions.ts` + `app/lib/logic/scoring.ts`。
 2. 把 20 道主线题写进 `app/lib/data/questions.ts`,体裁按设计文档 §7.3 比例分配,每道标齐 §7.2 的选项设计原则。
-3. 把 20 道分支题写进 `app/lib/data/branches.ts`,按设计文档 §7.5.2 挂到对应的主线题上,遵守 §7.5.4 的分布约束。
+3. 把 33 道分支题写进 `app/lib/data/branches.ts`(分支池硬上限 35 道),按设计文档 §7.5.2 挂到对应的主线题上,遵守 §7.5.4 的分布约束。
 4. 实现设计文档 §7.4 的前置题和它的 4 种 routing(variants 可以先留一套默认措辞,routing-specific 措辞可以随后补齐)。
 5. 实现 `app/lib/logic/branching.ts`:`computeNextStep(runtime, questions, branches)` 根据已答 runtime 返回"下一步显示什么题",主线顺序为主,命中 trigger 就插入对应分支。`useQuizStore.advance()` 调用它。
-6. 实现开发文档 §3 的完整编码管线:`PLAINTEXT_LENGTH = 52` / `CIPHERTEXT_LENGTH = 54`,包含 FNV-1a 校验位、`PERM_V1` 位置置换、`CHARMAP_V1` 字符替换。`encode(rawAnswers)` + `decode(cipher)` + `derive(plaintext)` 三个函数各自 pure。
+6. 实现开发文档 §3 的完整编码管线:`PLAINTEXT_LENGTH = 57` / `CIPHERTEXT_LENGTH = 59`,包含 FNV-1a 校验位、`PERM_V1` 位置置换、`CHARMAP_V1` 字符替换。`encode(rawAnswers)` + `decode(cipher)` + `derive(plaintext)` 三个函数各自 pure。
 7. 实现设计文档 §6 的结果页结构:头图 + 类型名 + 代码(§6.1)、主独白(§6.2,每种类型一段 150 字的第二人称散文)、三个小板块(§6.3)、四条墨线(§6.4,纯 CSS / SVG,**不要引入图表库**)、条件性追加块(§6.5)。头图资源为 `app/assets/portraits/*.webp`,结果页顶部通过 `app/lib/portraits.ts` 依类型代号取图,缺图时渲染静默占位块。共需要 32 段独白(16 显面 + 16 隐面)。
 8. 实现设计文档 §3.1–§3.3 的三种非典型答法的 UI 语义和计数逻辑,**禁止把它们折叠成单一的"跳过"**。对应 `AnswerCell` 的四种 kind。
 9. 实现显 / 隐触发(设计文档 §4.3 的 `skipCount ≥ 3`)与独立代号映射(§5.2 的 `HIDDEN_ORIGIN`),用户侧只看到最终代号,不看到原坐标。
