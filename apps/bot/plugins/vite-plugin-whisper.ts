@@ -1,8 +1,21 @@
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { compile, type CompiledWhisperData } from "../scripts/whisper-compiler";
 
 const VIRTUAL_ID = "virtual:whisper/data";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
+
+function findRepoRoot(start: string): string {
+  let dir = start;
+  for (let i = 0; i < 6; i++) {
+    if (existsSync(resolve(dir, "WHISPER.md"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return start;
+}
 
 function serializeToModule(data: CompiledWhisperData): string {
   const lines: string[] = [];
@@ -31,19 +44,19 @@ export function resolveQuestionContent(item, routing) {
 }
 
 export default function whisperPlugin(): Plugin {
-  let rootDir: string;
+  let repoRoot: string;
 
   return {
     name: "whisper-data",
     configResolved(config) {
-      rootDir = config.root;
+      repoRoot = findRepoRoot(config.root);
     },
     resolveId(id) {
       if (id === VIRTUAL_ID) return RESOLVED_ID;
     },
     load(id) {
       if (id !== RESOLVED_ID) return;
-      const data = compile(rootDir);
+      const data = compile(repoRoot);
       return serializeToModule(data);
     },
     handleHotUpdate({ file, server }) {

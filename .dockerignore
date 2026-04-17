@@ -1,4 +1,7 @@
-.react-router
-build
-node_modules
+**/.react-router
+**/build
+**/dist
+**/node_modules
+.git
+.vercel
 README.md

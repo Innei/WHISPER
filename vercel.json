@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "react-router",
+  "installCommand": "corepack enable && pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @whisper/bot build",
+  "outputDirectory": "apps/bot/build/client",
   "rewrites": [
     { "source": "/result/:hash*", "destination": "/result-shell" }
   ]

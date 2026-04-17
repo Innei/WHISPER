@@ -103,12 +103,38 @@
 
 ---
 
+## 仓库结构（monorepo）
+
+```
+apps/
+  bot/         晚风集测试主站（React Router 7 · Paper-and-ink 视觉）
+  web-ui/      控制台 / 运维面板（Vite · Vercel 风格视觉）
+  server/      Hono BFF，转发并整形遥测数据供 web-ui 消费
+  telemetry/   Cloudflare Worker 采集端（D1）
+```
+
+根目录的 `WHISPER-*.md` 是产品与视觉事实标准，`apps/bot` 构建时通过 `plugins/vite-plugin-whisper.ts` 将这些文档编译进 `virtual:whisper/data` 虚拟模块。
+
+### 常用命令
+
+仓库使用 pnpm workspace：
+
+```bash
+pnpm install           # 安装所有子包
+pnpm dev               # 同时启动 bot + web-ui + server
+pnpm dev:bot           # 仅启动测试站（:5173）
+pnpm dev:web           # 仅启动控制台（:5174，代理 /api 到 :8787）
+pnpm dev:server        # 仅启动 Hono（:8787）
+pnpm build             # 全量构建
+pnpm typecheck         # 全量类型检查
+```
+
 ## 文档索引
 
 | 文档 | 内容 |
 |------|------|
 | `WHISPER.md` | 产品定稿与语言基调 |
-| `WHISPER-DESIGN.md` | 视觉设计契约 |
+| `WHISPER-DESIGN.md` | 视觉设计契约（仅 apps/bot） |
 | `WHISPER-DEV.md` | 工程规范 |
 | `WHISPER-QUESTIONS.md` | 前置题、主线题、分支题与变体 |
 | `WHISPER-MONOLOGUES.md` | 人格独白正文 |

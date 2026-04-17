@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+/* Geist — via Vercel's CDN fonts. Tight, monospaced companion for labels. */
+@font-face {
+  font-family: "Geist";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("https://assets.vercel.com/raw/upload/v1587415301/fonts/2/inter-var-latin.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/geist-font@1.1.0/dist/fonts/geist-mono/GeistMono-Variable.woff2")
+    format("woff2-variations");
+}
+
+@theme {
+  /* Vercel palette */
+  --color-ink: #171717;
+  --color-paper: #ffffff;
+  --color-paper-soft: #fafafa;
+  --color-gray-100: #ebebeb;
+  --color-gray-400: #808080;
+  --color-gray-500: #666666;
+  --color-gray-600: #4d4d4d;
+  --color-gray-700: #333333;
+  --color-gray-900: #171717;
+  --color-ship: #ff5b4f;
+  --color-preview: #de1d8d;
+  --color-develop: #0a72ef;
+  --color-link: #0072f5;
+  --color-focus: hsla(212, 100%, 48%, 1);
+  --color-badge-bg: #ebf5ff;
+  --color-badge-text: #0068d6;
+
+  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+    Consolas, "Liberation Mono", monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* Shadow-as-border stack */
+  --shadow-ring: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --shadow-ring-soft: 0 0 0 1px rgb(235, 235, 235);
+  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 2px rgba(0, 0, 0, 0.04),
+    0 8px 8px -8px rgba(0, 0, 0, 0.04), inset 0 0 0 1px #fafafa;
+  --shadow-card-soft: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 2px rgba(0, 0, 0, 0.04);
+}
+
+* {
+  font-feature-settings: "liga" 1, "calt" 1;
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Selection */
+::selection {
+  background: #171717;
+  color: #ffffff;
+}
+
+/* Focus ring on interactive surfaces */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Tabular numerics for dashboard counts */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Display headline treatment — aggressive negative tracking */
+.h-display {
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -2.4px;
+}
+
+.h-section {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -1.28px;
+}
+
+.h-card {
+  font-size: 24px;
+  line-height: 1.33;
+  font-weight: 600;
+  letter-spacing: -0.96px;
+}
+
+.text-micro {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.shadow-ring {
+  box-shadow: var(--shadow-ring);
+}
+.shadow-ring-soft {
+  box-shadow: var(--shadow-ring-soft);
+}
+.shadow-card {
+  box-shadow: var(--shadow-card);
+}
+.shadow-card-soft {
+  box-shadow: var(--shadow-card-soft);
+}

@@ -1,36 +1,22 @@
 {
-  "name": "whisper",
+  "name": "whisper-monorepo",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@9.15.4",
   "scripts": {
-    "build": "react-router build",
-    "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc"
-  },
-  "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.2.11",
-    "@fontsource/noto-serif-sc": "^5.2.9",
-    "@react-router/node": "7.14.0",
-    "@react-router/serve": "7.14.0",
-    "@vanilla-extract/css": "^1.20.1",
-    "@vercel/react-router": "^1.2.6",
-    "isbot": "^5.1.36",
-    "motion": "^12.38.0",
-    "qrcode": "^1.5.4",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-router": "7.14.0",
-    "zustand": "^5.0.12"
+    "dev": "pnpm -r --parallel --filter=@whisper/bot --filter=@whisper/web-ui --filter=@whisper/server dev",
+    "dev:bot": "pnpm --filter @whisper/bot dev",
+    "dev:web": "pnpm --filter @whisper/web-ui dev",
+    "dev:server": "pnpm --filter @whisper/server dev",
+    "build": "pnpm -r --filter=@whisper/bot --filter=@whisper/web-ui --filter=@whisper/server build",
+    "build:bot": "pnpm --filter @whisper/bot build",
+    "build:web": "pnpm --filter @whisper/web-ui build",
+    "build:server": "pnpm --filter @whisper/server build",
+    "start:bot": "pnpm --filter @whisper/bot start",
+    "start:server": "pnpm --filter @whisper/server start",
+    "typecheck": "pnpm -r --filter=@whisper/bot --filter=@whisper/web-ui --filter=@whisper/server typecheck"
   },
   "devDependencies": {
-    "@react-router/dev": "7.14.0",
-    "@types/node": "^22",
-    "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "@vanilla-extract/vite-plugin": "^5.2.2",
-    "typescript": "^5.9.3",
-    "vite": "^8.0.3"
+    "typescript": "^5.9.3"
   }
 }
